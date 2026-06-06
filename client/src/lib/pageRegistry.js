@@ -30,18 +30,18 @@ export const DESTINATIONS = [
 
   // ── Players & Entities ──
   { key: 'players', path: '/players', label: 'Characters', desc: 'All registered characters', icon: Users, page: 'players', section: 'Players & Entities', dock: true, built: true, keywords: 'players users people' },
-  { key: 'player-outfits', path: '/players/outfits', label: 'Player Outfits', desc: 'Saved outfits', icon: Shirt, page: 'players', parent: 'players', built: false, keywords: 'clothing wardrobe' },
+  { key: 'player-outfits', path: '/players/outfits', label: 'Player Outfits', desc: 'Saved outfits', icon: Shirt, page: 'players', parent: 'players', built: true, keywords: 'clothing wardrobe' },
   { key: 'flagged', path: '/flagged', label: 'Flagged Players', desc: 'Requires attention', icon: Flag, page: 'flagged', section: 'Players & Entities', dock: true, built: true, keywords: 'bans softban warnings' },
   { key: 'vehicles', path: '/vehicles', label: 'Owned Vehicles', desc: 'Vehicle registry', icon: Car, page: 'vehicles', section: 'Players & Entities', dock: true, built: true, keywords: 'cars plates garage' },
-  { key: 'vehicle-catalog', path: '/vehicle-catalog', label: 'Vehicle Catalog', desc: 'Browse all models', icon: BookOpen, page: 'vehicle-catalog', section: 'Players & Entities', dock: false, built: false, keywords: 'models shop dealership' },
-  { key: 'gold-dealership', path: '/vehicle-catalog/gold-dealership', label: 'Gold Dealership', desc: 'Gold tier vehicles', icon: Gem, page: 'vehicle-catalog', parent: 'vehicle-catalog', built: false },
-  { key: 'platinum-dealership', path: '/vehicle-catalog/platinum-dealership', label: 'Platinum Dealership', desc: 'Platinum tier vehicles', icon: Crown, page: 'vehicle-catalog', parent: 'vehicle-catalog', built: false },
+  { key: 'vehicle-catalog', path: '/vehicle-catalog', label: 'Vehicle Catalog', desc: 'Browse all models', icon: BookOpen, page: 'vehicle-catalog', section: 'Players & Entities', dock: false, built: true, keywords: 'models shop dealership' },
+  { key: 'gold-dealership', path: '/vehicle-catalog/gold-dealership', label: 'Gold Dealership', desc: 'Gold tier vehicles', icon: Gem, page: 'vehicle-catalog', parent: 'vehicle-catalog', built: true },
+  { key: 'platinum-dealership', path: '/vehicle-catalog/platinum-dealership', label: 'Platinum Dealership', desc: 'Platinum tier vehicles', icon: Crown, page: 'vehicle-catalog', parent: 'vehicle-catalog', built: true },
   { key: 'phones', path: '/phones', label: 'Phones', desc: 'Device records', icon: Smartphone, page: 'phones', section: 'Players & Entities', dock: true, built: true, keywords: 'mobile numbers' },
-  { key: 'phone-calls', path: '/phones/calls', label: 'Phone Calls', desc: 'Call logs', icon: Phone, page: 'phones', parent: 'phones', built: false },
-  { key: 'phone-messages', path: '/phones/messages', label: 'Messages', desc: 'SMS records', icon: MessageSquare, page: 'phones', parent: 'phones', built: false },
-  { key: 'phone-darkchat', path: '/phones/darkchat', label: 'Darkchat', desc: 'Encrypted chat', icon: Lock, page: 'phones', parent: 'phones', built: false },
-  { key: 'phone-twitter', path: '/phones/twitter', label: 'Birdy', desc: 'Twitter clone', icon: Bird, page: 'phones', parent: 'phones', built: false },
-  { key: 'phone-instagram', path: '/phones/instagram', label: 'Instapic', desc: 'Instagram clone', icon: Camera, page: 'phones', parent: 'phones', built: false },
+  { key: 'phone-calls', path: '/phones/calls', label: 'Phone Calls', desc: 'Call logs', icon: Phone, page: 'phones', parent: 'phones', built: true },
+  { key: 'phone-messages', path: '/phones/messages', label: 'Messages', desc: 'SMS records', icon: MessageSquare, page: 'phones', parent: 'phones', built: true },
+  { key: 'phone-darkchat', path: '/phones/darkchat', label: 'Darkchat', desc: 'Encrypted chat', icon: Lock, page: 'phones', parent: 'phones', built: true },
+  { key: 'phone-twitter', path: '/phones/twitter', label: 'Birdy', desc: 'Twitter clone', icon: Bird, page: 'phones', parent: 'phones', built: true },
+  { key: 'phone-instagram', path: '/phones/instagram', label: 'Instapic', desc: 'Instagram clone', icon: Camera, page: 'phones', parent: 'phones', built: true },
   { key: 'inventory', path: '/inventory', label: 'Inventory', desc: 'Item database', icon: Package, page: 'inventory', section: 'Players & Entities', dock: true, built: true, keywords: 'items stash' },
 
   // ── World & Economy ──

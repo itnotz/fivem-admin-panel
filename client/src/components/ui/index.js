@@ -1,6 +1,6 @@
 export { Button, IconButton } from './Button.jsx'
 export { Badge, Dot } from './Badge.jsx'
-export { Card, CardHeader, CardBody } from './Card.jsx'
+export { Card, CardHeader, CardBody, IconTile } from './Card.jsx'
 export { Input, Textarea, Select, SearchInput, Field, Toggle } from './forms.jsx'
 export { Spinner, Loading, EmptyState, ErrorState, Skeleton } from './feedback.jsx'
 export { Avatar } from './Avatar.jsx'

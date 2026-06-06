@@ -1,16 +1,17 @@
+import { ArrowUpRight, ArrowDownRight } from 'lucide-react'
 import { cn } from '../../lib/cn.js'
+import { IconTile } from './Card.jsx'
+import { Sparkline } from './charts.jsx'
 
-const TONES = {
-  accent: 'text-accent bg-accent-soft',
-  success: 'text-success bg-success-soft',
-  danger: 'text-danger bg-danger-soft',
-  warning: 'text-warning bg-warning-soft',
-  purple: 'text-purple bg-purple-soft',
-  neutral: 'text-ink-2 bg-hover',
+// Tone → wash colour (a faint corner glow that gives each card identity).
+const WASH = {
+  accent: 'var(--accent)', success: 'var(--green)', danger: 'var(--red)',
+  warning: 'var(--amber)', purple: 'var(--purple)', pink: 'var(--pink)', neutral: null,
 }
 
-export function StatCard({ icon: Icon, value, label, sub, tone = 'neutral', onClick, trend, className }) {
+export function StatCard({ icon, value, label, sub, tone = 'neutral', onClick, trend, spark, className }) {
   const Tag = onClick ? 'button' : 'div'
+  const wash = WASH[tone]
   return (
     <Tag
       onClick={onClick}
@@ -21,21 +22,35 @@ export function StatCard({ icon: Icon, value, label, sub, tone = 'neutral', onCl
         className
       )}
     >
-      <div className="flex items-start justify-between">
-        {Icon && (
-          <div className={cn('grid place-items-center size-9 rounded-xl mb-3', TONES[tone])}>
-            <Icon className="size-[18px]" strokeWidth={2} />
-          </div>
-        )}
+      {wash && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute -top-10 -right-10 size-28 rounded-full opacity-[0.16] blur-2xl transition-opacity duration-300 group-hover:opacity-30"
+          style={{ background: wash }}
+        />
+      )}
+      <div className="relative flex items-start justify-between mb-3">
+        {icon && <IconTile icon={icon} tone={tone} size="md" />}
         {trend != null && (
-          <span className={cn('text-[11px] font-semibold tnum', trend >= 0 ? 'text-success' : 'text-danger')}>
-            {trend >= 0 ? '+' : ''}{trend}%
+          <span
+            className={cn(
+              'inline-flex items-center gap-0.5 rounded-full pl-1 pr-1.5 py-0.5 text-[11px] font-bold tnum',
+              trend >= 0 ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger'
+            )}
+          >
+            {trend >= 0 ? <ArrowUpRight className="size-3" /> : <ArrowDownRight className="size-3" />}
+            {Math.abs(trend)}%
           </span>
         )}
       </div>
-      <div className="text-[26px] font-bold tracking-tight tnum leading-none text-ink">{value}</div>
-      <div className="text-[12.5px] text-ink-3 mt-1.5 font-medium">{label}</div>
-      {sub && <div className="text-[11px] text-ink-3 opacity-70 mt-0.5">{sub}</div>}
+      <div className="relative text-[27px] font-bold tracking-tight tnum leading-none text-ink">{value}</div>
+      <div className="relative text-[12.5px] text-ink-3 mt-1.5 font-medium">{label}</div>
+      {sub && <div className="relative text-[11px] text-ink-3 opacity-70 mt-0.5">{sub}</div>}
+      {spark && spark.length > 1 && (
+        <div className="relative mt-2.5 -mb-1 h-7">
+          <Sparkline data={spark} height={28} stroke={wash || 'var(--accent)'} />
+        </div>
+      )}
     </Tag>
   )
 }

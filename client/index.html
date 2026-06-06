@@ -1,13 +1,45 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/png" href="/logo.png" />
-    <title>Apollo Networks | Staff Database</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Apollo Networks · Admin</title>
+    <!-- Theme init runs before the bundle to prevent a flash of the wrong theme.
+         Mirrors composables/useTheme.js: reads localStorage `apollo_settings`. -->
+    <script>
+      (function () {
+        try {
+          var s = JSON.parse(localStorage.getItem('apollo_settings') || '{}')
+          var theme = s.theme || 'system'
+          var resolved = theme
+          if (theme === 'system') {
+            resolved = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+          }
+          document.documentElement.setAttribute('data-theme', resolved || 'dark')
+          var ACCENTS = {
+            blue:   { base:'#0A84FF', soft:'rgba(10,132,255,0.14)',  hover:'#3B9BFF', ring:'rgba(10,132,255,0.32)' },
+            teal:   { base:'#30B0C7', soft:'rgba(48,176,199,0.14)',  hover:'#5AC8DA', ring:'rgba(48,176,199,0.32)' },
+            green:  { base:'#34C759', soft:'rgba(52,199,89,0.14)',   hover:'#4CD964', ring:'rgba(52,199,89,0.32)' },
+            red:    { base:'#FF453A', soft:'rgba(255,69,58,0.14)',   hover:'#FF6961', ring:'rgba(255,69,58,0.32)' },
+            amber:  { base:'#FF9F0A', soft:'rgba(255,159,10,0.14)',  hover:'#FFB340', ring:'rgba(255,159,10,0.32)' },
+            indigo: { base:'#5E5CE6', soft:'rgba(94,92,230,0.14)',   hover:'#7D7BEC', ring:'rgba(94,92,230,0.32)' }
+          }
+          var a = ACCENTS[s.accentColor] || ACCENTS.blue
+          var el = document.documentElement
+          el.style.setProperty('--accent', a.base)
+          el.style.setProperty('--accent-soft', a.soft)
+          el.style.setProperty('--accent-hover', a.hover)
+          el.style.setProperty('--accent-ring', a.ring)
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'dark')
+        }
+      })()
+    </script>
   </head>
   <body>
-    <div id="app"></div>
-    <script type="module" src="/src/main.js"></script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

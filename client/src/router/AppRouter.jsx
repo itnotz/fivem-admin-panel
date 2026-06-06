@@ -10,6 +10,29 @@ import Players from '../pages/Players.jsx'
 import PlayerProfile from '../pages/PlayerProfile.jsx'
 import Vehicles from '../pages/Vehicles.jsx'
 import Flagged from '../pages/Flagged.jsx'
+import Phones from '../pages/Phones.jsx'
+import Inventory from '../pages/Inventory.jsx'
+import Reports from '../pages/Reports.jsx'
+import AccessControl from '../pages/AccessControl.jsx'
+import Jobs from '../pages/Jobs.jsx'
+import AddonAccounts from '../pages/AddonAccounts.jsx'
+import Housing from '../pages/Housing.jsx'
+import Billing from '../pages/Billing.jsx'
+import Notifications from '../pages/Notifications.jsx'
+import Logs from '../pages/Logs.jsx'
+import SQLBrowser from '../pages/SQLBrowser.jsx'
+import QueryRunner from '../pages/QueryRunner.jsx'
+import ContentAudit from '../pages/ContentAudit.jsx'
+import Settings from '../pages/Settings.jsx'
+import PlayerOutfits from '../pages/PlayerOutfits.jsx'
+import VehicleCatalog from '../pages/VehicleCatalog.jsx'
+import GoldDealership from '../pages/GoldDealership.jsx'
+import PlatinumDealership from '../pages/PlatinumDealership.jsx'
+import PhoneCalls from '../pages/PhoneCalls.jsx'
+import PhoneMessages from '../pages/PhoneMessages.jsx'
+import PhoneDarkchat from '../pages/PhoneDarkchat.jsx'
+import PhoneTwitter from '../pages/PhoneTwitter.jsx'
+import PhoneInstagram from '../pages/PhoneInstagram.jsx'
 
 // Map of routes that have a real (built) React page; everything else → placeholder.
 const BUILT_PAGES = {
@@ -17,6 +40,29 @@ const BUILT_PAGES = {
   '/players': Players,
   '/vehicles': Vehicles,
   '/flagged': Flagged,
+  '/phones': Phones,
+  '/inventory': Inventory,
+  '/reports': Reports,
+  '/access-control': AccessControl,
+  '/jobs': Jobs,
+  '/jobs/addon-accounts': AddonAccounts,
+  '/housing': Housing,
+  '/billing': Billing,
+  '/notifications': Notifications,
+  '/logs': Logs,
+  '/sql-browser': SQLBrowser,
+  '/query-runner': QueryRunner,
+  '/content-audit': ContentAudit,
+  '/settings': Settings,
+  '/players/outfits': PlayerOutfits,
+  '/vehicle-catalog': VehicleCatalog,
+  '/vehicle-catalog/gold-dealership': GoldDealership,
+  '/vehicle-catalog/platinum-dealership': PlatinumDealership,
+  '/phones/calls': PhoneCalls,
+  '/phones/messages': PhoneMessages,
+  '/phones/darkchat': PhoneDarkchat,
+  '/phones/twitter': PhoneTwitter,
+  '/phones/instagram': PhoneInstagram,
 }
 
 export function AppRouter() {

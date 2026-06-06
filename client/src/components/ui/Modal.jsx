@@ -35,7 +35,9 @@ export function Modal({ open, onOpenChange, title, description, children, footer
               >
                 <div className="flex items-start justify-between gap-4 mb-4">
                   <div className="min-w-0">
-                    {title && <Dialog.Title className="text-[16px] font-bold text-ink tracking-tight">{title}</Dialog.Title>}
+                    {title
+                      ? <Dialog.Title className="text-[16px] font-bold text-ink tracking-tight">{title}</Dialog.Title>
+                      : <Dialog.Title className="sr-only">Dialog</Dialog.Title>}
                     {description && <Dialog.Description className="text-[12.5px] text-ink-3 mt-1">{description}</Dialog.Description>}
                   </div>
                   <Dialog.Close asChild>
@@ -77,7 +79,7 @@ export function Sheet({ open, onOpenChange, title, aside, children, footer, clas
                 )}
               >
                 <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-line shrink-0">
-                  <Dialog.Title className="text-[15px] font-bold text-ink">{title}</Dialog.Title>
+                  <Dialog.Title className={title ? 'text-[15px] font-bold text-ink' : 'sr-only'}>{title || 'Sheet'}</Dialog.Title>
                   <div className="flex items-center gap-2">
                     {aside}
                     <Dialog.Close asChild>

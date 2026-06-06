@@ -30,37 +30,37 @@ export const DESTINATIONS = [
 
   // ── Players & Entities ──
   { key: 'players', path: '/players', label: 'Characters', desc: 'All registered characters', icon: Users, page: 'players', section: 'Players & Entities', dock: true, built: true, keywords: 'players users people' },
-  { key: 'player-outfits', path: '/players/outfits', label: 'Player Outfits', desc: 'Saved outfits', icon: Shirt, page: 'players', parent: 'players', built: false, keywords: 'clothing wardrobe' },
+  { key: 'player-outfits', path: '/players/outfits', label: 'Player Outfits', desc: 'Saved outfits', icon: Shirt, page: 'players', parent: 'players', built: true, keywords: 'clothing wardrobe' },
   { key: 'flagged', path: '/flagged', label: 'Flagged Players', desc: 'Requires attention', icon: Flag, page: 'flagged', section: 'Players & Entities', dock: true, built: true, keywords: 'bans softban warnings' },
   { key: 'vehicles', path: '/vehicles', label: 'Owned Vehicles', desc: 'Vehicle registry', icon: Car, page: 'vehicles', section: 'Players & Entities', dock: true, built: true, keywords: 'cars plates garage' },
-  { key: 'vehicle-catalog', path: '/vehicle-catalog', label: 'Vehicle Catalog', desc: 'Browse all models', icon: BookOpen, page: 'vehicle-catalog', section: 'Players & Entities', dock: false, built: false, keywords: 'models shop dealership' },
-  { key: 'gold-dealership', path: '/vehicle-catalog/gold-dealership', label: 'Gold Dealership', desc: 'Gold tier vehicles', icon: Gem, page: 'vehicle-catalog', parent: 'vehicle-catalog', built: false },
-  { key: 'platinum-dealership', path: '/vehicle-catalog/platinum-dealership', label: 'Platinum Dealership', desc: 'Platinum tier vehicles', icon: Crown, page: 'vehicle-catalog', parent: 'vehicle-catalog', built: false },
-  { key: 'phones', path: '/phones', label: 'Phones', desc: 'Device records', icon: Smartphone, page: 'phones', section: 'Players & Entities', dock: true, built: false, keywords: 'mobile numbers' },
-  { key: 'phone-calls', path: '/phones/calls', label: 'Phone Calls', desc: 'Call logs', icon: Phone, page: 'phones', parent: 'phones', built: false },
-  { key: 'phone-messages', path: '/phones/messages', label: 'Messages', desc: 'SMS records', icon: MessageSquare, page: 'phones', parent: 'phones', built: false },
-  { key: 'phone-darkchat', path: '/phones/darkchat', label: 'Darkchat', desc: 'Encrypted chat', icon: Lock, page: 'phones', parent: 'phones', built: false },
-  { key: 'phone-twitter', path: '/phones/twitter', label: 'Birdy', desc: 'Twitter clone', icon: Bird, page: 'phones', parent: 'phones', built: false },
-  { key: 'phone-instagram', path: '/phones/instagram', label: 'Instapic', desc: 'Instagram clone', icon: Camera, page: 'phones', parent: 'phones', built: false },
-  { key: 'inventory', path: '/inventory', label: 'Inventory', desc: 'Item database', icon: Package, page: 'inventory', section: 'Players & Entities', dock: true, built: false, keywords: 'items stash' },
+  { key: 'vehicle-catalog', path: '/vehicle-catalog', label: 'Vehicle Catalog', desc: 'Browse all models', icon: BookOpen, page: 'vehicle-catalog', section: 'Players & Entities', dock: false, built: true, keywords: 'models shop dealership' },
+  { key: 'gold-dealership', path: '/vehicle-catalog/gold-dealership', label: 'Gold Dealership', desc: 'Gold tier vehicles', icon: Gem, page: 'vehicle-catalog', parent: 'vehicle-catalog', built: true },
+  { key: 'platinum-dealership', path: '/vehicle-catalog/platinum-dealership', label: 'Platinum Dealership', desc: 'Platinum tier vehicles', icon: Crown, page: 'vehicle-catalog', parent: 'vehicle-catalog', built: true },
+  { key: 'phones', path: '/phones', label: 'Phones', desc: 'Device records', icon: Smartphone, page: 'phones', section: 'Players & Entities', dock: true, built: true, keywords: 'mobile numbers' },
+  { key: 'phone-calls', path: '/phones/calls', label: 'Phone Calls', desc: 'Call logs', icon: Phone, page: 'phones', parent: 'phones', built: true },
+  { key: 'phone-messages', path: '/phones/messages', label: 'Messages', desc: 'SMS records', icon: MessageSquare, page: 'phones', parent: 'phones', built: true },
+  { key: 'phone-darkchat', path: '/phones/darkchat', label: 'Darkchat', desc: 'Encrypted chat', icon: Lock, page: 'phones', parent: 'phones', built: true },
+  { key: 'phone-twitter', path: '/phones/twitter', label: 'Birdy', desc: 'Twitter clone', icon: Bird, page: 'phones', parent: 'phones', built: true },
+  { key: 'phone-instagram', path: '/phones/instagram', label: 'Instapic', desc: 'Instagram clone', icon: Camera, page: 'phones', parent: 'phones', built: true },
+  { key: 'inventory', path: '/inventory', label: 'Inventory', desc: 'Item database', icon: Package, page: 'inventory', section: 'Players & Entities', dock: true, built: true, keywords: 'items stash' },
 
   // ── World & Economy ──
-  { key: 'jobs', path: '/jobs', label: 'Jobs', desc: 'Job registry', icon: Briefcase, page: 'jobs', section: 'World & Economy', dock: false, built: false, keywords: 'employment grades' },
-  { key: 'addon-accounts', path: '/jobs/addon-accounts', label: 'Addon Accounts', desc: 'Society accounts', icon: Wallet, page: 'jobs', parent: 'jobs', built: false },
-  { key: 'housing', path: '/housing', label: 'Housing', desc: 'Property records', icon: Home, page: 'housing', section: 'World & Economy', dock: false, built: false, keywords: 'houses property real estate' },
-  { key: 'billing', path: '/billing', label: 'Billing', desc: 'Finance & invoices', icon: CreditCard, page: 'billing', section: 'World & Economy', dock: false, built: false, keywords: 'invoices payments money' },
-  { key: 'content-audit', path: '/content-audit', label: 'Content Audit', desc: 'Integrity overview', icon: ScanSearch, page: 'content-audit', section: 'World & Economy', dock: false, built: false, keywords: 'search scan integrity' },
+  { key: 'jobs', path: '/jobs', label: 'Jobs', desc: 'Job registry', icon: Briefcase, page: 'jobs', section: 'World & Economy', dock: false, built: true, keywords: 'employment grades' },
+  { key: 'addon-accounts', path: '/jobs/addon-accounts', label: 'Addon Accounts', desc: 'Society accounts', icon: Wallet, page: 'jobs', parent: 'jobs', built: true },
+  { key: 'housing', path: '/housing', label: 'Housing', desc: 'Property records', icon: Home, page: 'housing', section: 'World & Economy', dock: false, built: true, keywords: 'houses property real estate' },
+  { key: 'billing', path: '/billing', label: 'Billing', desc: 'Finance & invoices', icon: CreditCard, page: 'billing', section: 'World & Economy', dock: false, built: true, keywords: 'invoices payments money' },
+  { key: 'content-audit', path: '/content-audit', label: 'Content Audit', desc: 'Integrity overview', icon: ScanSearch, page: 'content-audit', section: 'World & Economy', dock: false, built: true, keywords: 'search scan integrity' },
 
   // ── Operations ──
-  { key: 'reports', path: '/reports', label: 'Reports', desc: 'Player reports', icon: FileText, page: 'reports', section: 'Operations', dock: true, built: false, keywords: 'tickets support' },
-  { key: 'sql-browser', path: '/sql-browser', label: 'SQL Browser', desc: 'Database tables', icon: Database, page: 'sql-browser', section: 'Operations', dock: false, built: false, keywords: 'tables rows database' },
-  { key: 'query-runner', path: '/query-runner', label: 'Query Runner', desc: 'Run SQL queries', icon: SquareTerminal, page: 'query-runner', section: 'Operations', dock: false, built: false, keywords: 'sql console execute' },
+  { key: 'reports', path: '/reports', label: 'Reports', desc: 'Player reports', icon: FileText, page: 'reports', section: 'Operations', dock: true, built: true, keywords: 'tickets support' },
+  { key: 'sql-browser', path: '/sql-browser', label: 'SQL Browser', desc: 'Database tables', icon: Database, page: 'sql-browser', section: 'Operations', dock: false, built: true, keywords: 'tables rows database' },
+  { key: 'query-runner', path: '/query-runner', label: 'Query Runner', desc: 'Run SQL queries', icon: SquareTerminal, page: 'query-runner', section: 'Operations', dock: false, built: true, keywords: 'sql console execute' },
 
   // ── Administration ──
-  { key: 'settings', path: '/settings', label: 'Settings', desc: 'System configuration', icon: Settings, page: null, section: 'Administration', dock: true, built: false, keywords: 'preferences theme account' },
-  { key: 'access-control', path: '/access-control', label: 'Access Control', desc: 'Staff & permissions', icon: ShieldCheck, page: 'access-control', section: 'Administration', dock: true, built: false, keywords: 'staff roles permissions sessions invites' },
-  { key: 'notifications', path: '/notifications', label: 'Notifications', desc: 'System alerts', icon: Bell, page: 'notifications', section: 'Administration', dock: false, built: false, keywords: 'alerts announcements' },
-  { key: 'logs', path: '/logs', label: 'Audit Logs', desc: 'Staff & system changes', icon: ScrollText, page: 'logs', section: 'Administration', dock: false, built: false, keywords: 'audit history changes' },
+  { key: 'settings', path: '/settings', label: 'Settings', desc: 'System configuration', icon: Settings, page: null, section: 'Administration', dock: true, built: true, keywords: 'preferences theme account' },
+  { key: 'access-control', path: '/access-control', label: 'Access Control', desc: 'Staff & permissions', icon: ShieldCheck, page: 'access-control', section: 'Administration', dock: true, built: true, keywords: 'staff roles permissions sessions invites' },
+  { key: 'notifications', path: '/notifications', label: 'Notifications', desc: 'System alerts', icon: Bell, page: 'notifications', section: 'Administration', dock: false, built: true, keywords: 'alerts announcements' },
+  { key: 'logs', path: '/logs', label: 'Audit Logs', desc: 'Staff & system changes', icon: ScrollText, page: 'logs', section: 'Administration', dock: false, built: true, keywords: 'audit history changes' },
 ]
 
 /** Redirect-only aliases (path → target). Ports main.js redirects. */

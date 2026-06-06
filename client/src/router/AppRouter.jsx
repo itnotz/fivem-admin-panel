@@ -14,6 +14,12 @@ import Phones from '../pages/Phones.jsx'
 import Inventory from '../pages/Inventory.jsx'
 import Reports from '../pages/Reports.jsx'
 import AccessControl from '../pages/AccessControl.jsx'
+import Jobs from '../pages/Jobs.jsx'
+import AddonAccounts from '../pages/AddonAccounts.jsx'
+import Housing from '../pages/Housing.jsx'
+import Billing from '../pages/Billing.jsx'
+import Notifications from '../pages/Notifications.jsx'
+import Logs from '../pages/Logs.jsx'
 
 // Map of routes that have a real (built) React page; everything else → placeholder.
 const BUILT_PAGES = {
@@ -25,6 +31,12 @@ const BUILT_PAGES = {
   '/inventory': Inventory,
   '/reports': Reports,
   '/access-control': AccessControl,
+  '/jobs': Jobs,
+  '/jobs/addon-accounts': AddonAccounts,
+  '/housing': Housing,
+  '/billing': Billing,
+  '/notifications': Notifications,
+  '/logs': Logs,
 }
 
 export function AppRouter() {

@@ -23,11 +23,20 @@ function parseVehicle(v) {
   };
 }
 
-// GET /api/vehicles?search=&page=1&limit=50
+// GET /api/vehicles?search=&status=all&page=1&limit=50
 router.get('/', authMiddleware, async (req, res) => {
-  const { search = '', page = 1, limit = 50 } = req.query;
+  const { search = '', status = 'all', page = 1, limit = 50 } = req.query;
   const offset = (parseInt(page) - 1) * parseInt(limit);
   const like = `%${search}%`;
+
+  const statusClauses = {
+    stored:    '(ov.stored = 1 OR ov.in_garage = 1) AND ov.impound = 0',
+    out:       'ov.stored = 0 AND ov.in_garage = 0 AND ov.impound = 0 AND ov.stolen = 0',
+    impounded: 'ov.impound = 1',
+    stolen:    'ov.stolen = 1',
+  };
+  const statusWhere = statusClauses[status] ? `AND (${statusClauses[status]})` : '';
+
   try {
     const [rows] = await db.query(
       `SELECT ov.owner, ov.plate, ov.model, ov.stored, ov.in_garage, ov.type,
@@ -35,9 +44,9 @@ router.get('/', authMiddleware, async (req, res) => {
               CONCAT(u.firstname, ' ', u.lastname) as player_name, u.identifier
        FROM owned_vehicles ov
        LEFT JOIN users u ON u.identifier = ov.owner
-       WHERE ov.plate LIKE ? OR ov.owner LIKE ?
+       WHERE (ov.plate LIKE ? OR ov.owner LIKE ?
           OR CONCAT(u.firstname, ' ', u.lastname) LIKE ?
-          OR ov.nickname LIKE ?
+          OR ov.nickname LIKE ?) ${statusWhere}
        ORDER BY ov.plate ASC
        LIMIT ? OFFSET ?`,
       [like, like, like, like, parseInt(limit), offset]
@@ -45,9 +54,9 @@ router.get('/', authMiddleware, async (req, res) => {
     const [[{ total }]] = await db.query(
       `SELECT COUNT(*) as total FROM owned_vehicles ov
        LEFT JOIN users u ON u.identifier = ov.owner
-       WHERE ov.plate LIKE ? OR ov.owner LIKE ?
+       WHERE (ov.plate LIKE ? OR ov.owner LIKE ?
           OR CONCAT(u.firstname, ' ', u.lastname) LIKE ?
-          OR ov.nickname LIKE ?`,
+          OR ov.nickname LIKE ?) ${statusWhere}`,
       [like, like, like, like]
     );
     res.json({ vehicles: rows.map(parseVehicle), total, page: parseInt(page), limit: parseInt(limit) });
@@ -122,26 +131,28 @@ router.delete('/:plate/inventory/:type/slot/:slot', authMiddleware, adminOrManag
 // PUT /api/vehicles/:plate
 router.put('/:plate', authMiddleware, adminOrManagement, async (req, res) => {
   const oldPlate = req.params.plate;
-  const { newPlate, type, stored, impound, nickname } = req.body;
+  const { newPlate, type, stored, impound, nickname, owner } = req.body;
   const finalPlate = (newPlate || '').trim().toUpperCase() || oldPlate;
 
   try {
     const [[row]] = await db.query(
-      `SELECT plate, type, stored, impound, vehicle FROM owned_vehicles WHERE plate = ?`, [oldPlate]
+      `SELECT plate, type, stored, impound, vehicle, owner FROM owned_vehicles WHERE plate = ?`, [oldPlate]
     );
     if (!row) return res.status(404).json({ error: 'Vehicle not found' });
 
-    req.auditBefore = { plate: row.plate, type: row.type, stored: row.stored, impound: row.impound };
+    req.auditBefore = { plate: row.plate, type: row.type, stored: row.stored, impound: row.impound, owner: row.owner };
 
     let props = {};
     try { props = typeof row.vehicle === 'string' ? JSON.parse(row.vehicle) : row.vehicle || {}; } catch {}
     if (finalPlate !== oldPlate) props.plate = finalPlate;
 
-    const sets = ['type=?', 'stored=?', 'impound=?', 'plate=?', 'vehicle=?', 'nickname=?'];
-    const vals = [type || null, stored ? 1 : 0, impound ? 1 : 0, finalPlate, JSON.stringify(props), nickname || null, oldPlate];
+    const finalOwner = owner !== undefined ? (owner || '').trim() || row.owner : row.owner;
+
+    const sets = ['type=?', 'stored=?', 'impound=?', 'plate=?', 'vehicle=?', 'nickname=?', 'owner=?'];
+    const vals = [type || null, stored ? 1 : 0, impound ? 1 : 0, finalPlate, JSON.stringify(props), nickname || null, finalOwner, oldPlate];
 
     await db.query(`UPDATE owned_vehicles SET ${sets.join(', ')} WHERE plate=?`, vals);
-    res.json({ success: true, plate: finalPlate });
+    res.json({ success: true, plate: finalPlate, owner: finalOwner });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

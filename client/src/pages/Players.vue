@@ -4,7 +4,7 @@
     <!-- Page Header -->
     <div class="pl-header">
       <div>
-        <h2 class="pl-title">Players</h2>
+        <h2 class="pl-title">Characters</h2>
         <p class="pl-subtitle">{{ stats.total || 0 }} total registered characters</p>
       </div>
     </div>
@@ -17,7 +17,7 @@
         </div>
         <div class="pl-stat-body">
           <div class="pl-stat-val">{{ stats.total || 0 }}</div>
-          <div class="pl-stat-label">Total Players</div>
+          <div class="pl-stat-label">Total Characters</div>
           <div class="pl-stat-sub">All registered characters</div>
         </div>
       </div>
@@ -97,13 +97,13 @@
       <div v-if="loading" class="pl-loading">
         <div class="spinner" /> Loading...
       </div>
-      <div v-else-if="!players.length" class="pl-empty">No players found</div>
+      <div v-else-if="!players.length" class="pl-empty">No characters found</div>
       <template v-else>
         <div class="pl-table-wrap">
           <table class="pl-table">
             <thead>
               <tr>
-                <th>Player</th>
+                <th>Character</th>
                 <th>Role</th>
                 <th>Last Active</th>
                 <th>Actions</th>
@@ -156,7 +156,7 @@
 
         <!-- Pagination Footer -->
         <div class="pl-pagination">
-          <span class="pl-pag-info">Showing {{ paginationFrom }} to {{ paginationTo }} of {{ total }} players</span>
+          <span class="pl-pag-info">Showing {{ paginationFrom }} to {{ paginationTo }} of {{ total }} characters</span>
           <div class="pl-pag-controls">
             <button class="pl-pag-btn" :disabled="page === 1" @click="prevPage">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
@@ -188,10 +188,11 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import axios from 'axios'
 
 const router = useRouter()
+const route  = useRoute()
 const players = ref([])
 const stats   = ref({})
 const search  = ref('')
@@ -328,7 +329,11 @@ function relativeTime(date) {
   return days + 'd ago'
 }
 
-onMounted(() => { loadStats(); loadPlayers() })
+onMounted(() => {
+  if (route.query.search) search.value = String(route.query.search)
+  loadStats()
+  loadPlayers()
+})
 </script>
 
 <style scoped>
@@ -349,10 +354,10 @@ onMounted(() => { loadStats(); loadPlayers() })
   width: 44px; height: 44px; border-radius: 12px; flex-shrink: 0;
   display: flex; align-items: center; justify-content: center;
 }
-.pl-si-purple { background: rgba(124,58,237,0.15); color: var(--accent); }
-.pl-si-red    { background: rgba(248,113,113,0.12); color: var(--red); }
-.pl-si-orange { background: rgba(251,146,60,0.12);  color: var(--orange); }
-.pl-si-green  { background: rgba(74,222,128,0.12);  color: var(--green); }
+.pl-si-purple { background: var(--accent-dim); color: var(--accent); }
+.pl-si-red    { background: var(--red-dim);    color: var(--red); }
+.pl-si-orange { background: var(--orange-dim); color: var(--orange); }
+.pl-si-green  { background: rgba(255,255,255,0.07); color: var(--text-secondary); }
 .pl-stat-val   { font-size: 26px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; color: var(--text-primary); }
 .pl-stat-label { font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-top: 3px; }
 .pl-stat-sub   { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
@@ -367,17 +372,17 @@ onMounted(() => { loadStats(); loadPlayers() })
   color: var(--text-primary); font-size: 13px; font-family: inherit; outline: none;
   transition: border-color 0.15s;
 }
-.pl-search:focus { border-color: rgba(255,255,255,0.25); }
+.pl-search:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
 .pl-search::placeholder { color: var(--text-muted); }
 .pl-select {
-  background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--bg-elevated); border: 1px solid var(--border-light); border-radius: var(--radius);
   color: var(--text-secondary); font-size: 12.5px; font-family: inherit;
   padding: 8px 28px 8px 12px; outline: none; cursor: pointer; width: auto;
   appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='rgba(255,255,255,0.3)' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 8px center;
 }
-.pl-select:focus { border-color: rgba(255,255,255,0.2); }
+.pl-select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
 
 /* Chips */
 .pl-chips { display: flex; align-items: center; gap: 6px; padding: 12px 28px 0; flex-wrap: wrap; }
@@ -387,15 +392,15 @@ onMounted(() => { loadStats(); loadPlayers() })
   border: 1px solid var(--border); background: transparent; color: var(--text-secondary);
   cursor: pointer; transition: all 0.15s; white-space: nowrap;
 }
-.pl-chip:hover { border-color: var(--border-light); color: var(--text-primary); background: rgba(255,255,255,0.05); }
-.pl-chip.active { background: rgba(255,255,255,0.1); color: var(--text-primary); border-color: var(--border-light); font-weight: 600; }
-.pl-chip-count { font-size: 11px; font-weight: 700; opacity: 0.7; }
-.pl-chip-dot   { width: 7px; height: 7px; border-radius: 50%; }
+.pl-chip:hover { border-color: var(--border-strong); color: var(--text-secondary); background: var(--bg-elevated); }
+.pl-chip.active { background: var(--bg-active); color: var(--text-primary); border-color: var(--border-strong); font-weight: 600; }
+.pl-chip-count { font-size: 10.5px; font-weight: 700; opacity: 0.75; }
+.pl-chip-dot   { width: 6px; height: 6px; border-radius: 50%; }
 .pl-dot-green  { background: var(--green); }
-.pl-chip-green.active { background: rgba(74,222,128,0.1); border-color: rgba(74,222,128,0.3); color: var(--green); }
-.pl-chip-red.active   { background: rgba(248,113,113,0.1); border-color: rgba(248,113,113,0.3); color: var(--red); }
-.pl-chip-orange.active{ background: rgba(251,146,60,0.1);  border-color: rgba(251,146,60,0.3);  color: var(--orange); }
-.pl-chip-blue.active  { background: rgba(255,255,255,0.1); border-color: var(--border-light); color: var(--text-primary); }
+.pl-chip-green.active { background: var(--bg-active); border-color: var(--border-strong); color: var(--text-primary); }
+.pl-chip-red.active   { background: var(--red-dim);   border-color: rgba(248,113,113,0.3); color: var(--red); }
+.pl-chip-orange.active{ background: var(--orange-dim); border-color: rgba(251,146,60,0.3); color: var(--orange); }
+.pl-chip-blue.active  { background: rgba(100,116,139,0.12); border-color: rgba(100,116,139,0.25); color: #94A3B8; }
 
 /* Table Card */
 .pl-table-card {
@@ -417,8 +422,8 @@ onMounted(() => { loadStats(); loadPlayers() })
 }
 .pl-row { border-bottom: 1px solid var(--border); transition: background 0.1s; cursor: pointer; }
 .pl-row:last-child { border-bottom: none; }
-.pl-row:hover { background: rgba(255,255,255,0.03); }
-.pl-row-selected { background: rgba(255,255,255,0.05) !important; }
+.pl-row:hover { background: var(--bg-hover); }
+.pl-row-selected { background: var(--bg-active) !important; }
 .pl-row-flagged { border-left: 3px solid var(--orange); }
 .pl-table td { padding: 12px 16px; white-space: nowrap; vertical-align: middle; }
 
@@ -442,10 +447,10 @@ onMounted(() => { loadStats(); loadPlayers() })
 /* Status badge */
 .pl-status { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; }
 .pl-status-dot { width: 6px; height: 6px; border-radius: 50%; }
-.pl-status-active  { background: rgba(74,222,128,0.12);  color: var(--green);  }
+.pl-status-active  { background: rgba(255,255,255,0.07); color: var(--text-secondary); }
 .pl-status-active .pl-status-dot  { background: var(--green); }
-.pl-status-idle    { background: rgba(124,58,237,0.12);  color: var(--accent-hover); }
-.pl-status-idle .pl-status-dot    { background: var(--accent-hover); }
+.pl-status-idle    { background: rgba(255,255,255,0.05); color: var(--text-muted); }
+.pl-status-idle .pl-status-dot    { background: var(--text-muted); }
 .pl-status-flagged { background: rgba(251,146,60,0.12);  color: var(--orange); }
 .pl-status-flagged .pl-status-dot { background: var(--orange); }
 .pl-status-offline { background: rgba(255,255,255,0.05); color: var(--text-muted); }
@@ -454,8 +459,7 @@ onMounted(() => { loadStats(); loadPlayers() })
 /* Last active */
 .pl-last-active { display: flex; align-items: center; gap: 8px; color: var(--text-secondary); font-size: 12.5px; }
 .pl-active-ping {
-  width: 7px; height: 7px; border-radius: 50%; background: var(--green); flex-shrink: 0;
-  box-shadow: 0 0 0 2px rgba(74,222,128,0.25);
+  width: 6px; height: 6px; border-radius: 50%; background: var(--green); flex-shrink: 0;
 }
 
 /* Action Buttons */
@@ -492,7 +496,7 @@ onMounted(() => { loadStats(); loadPlayers() })
   font-size: 12.5px; font-family: inherit; cursor: pointer; transition: all 0.15s;
 }
 .pl-pag-num:hover { border-color: var(--border); color: var(--text-primary); }
-.pl-pag-num.active { background: rgba(255,255,255,0.1); color: var(--text-primary); border-color: var(--border-light); font-weight: 600; }
+.pl-pag-num.active { background: var(--bg-active); color: var(--text-primary); border-color: var(--border-strong); font-weight: 600; }
 .pl-pag-limit { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-muted); }
 .pl-pag-limit select {
   background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius);
@@ -500,3 +504,4 @@ onMounted(() => { loadStats(); loadPlayers() })
   padding: 4px 8px; outline: none; width: auto;
 }
 </style>
+

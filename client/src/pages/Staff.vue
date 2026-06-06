@@ -38,15 +38,13 @@
                       <template v-if="isAdmin && editingRole === s.id">
                         <div style="display:flex;gap:6px;align-items:center">
                           <select v-model="editRoleVal" style="width:auto">
-                            <option value="admin">Admin</option>
-                            <option value="management">Management</option>
-                            <option value="viewer">Read only</option>
+                            <option v-for="r in roles" :key="r.key" :value="r.key">{{ r.label }}</option>
                           </select>
                           <button class="btn btn-primary btn-sm" :disabled="savingRole" @click="saveRole(s)">{{ savingRole ? '…' : 'Save' }}</button>
                           <button class="btn btn-ghost btn-sm" @click="editingRole=null">Cancel</button>
                         </div>
                       </template>
-                      <span v-else :class="'role-badge role-' + s.role">{{ roleLabel(s.role) }}</span>
+                      <span v-else class="role-badge" :style="roleBadgeStyle(s.role)">{{ roleLabel(s.role) }}</span>
                     </td>
 
                     <!-- Discord -->
@@ -93,41 +91,20 @@
         <!-- Permissions card -->
         <div class="perm-card">
           <div class="perm-title">Role Permissions</div>
-
-          <div class="perm-role">
-            <div class="perm-role-header"><span class="role-badge role-management">Management</span></div>
+          <div v-for="r in roles" :key="r.key" class="perm-role">
+            <div class="perm-role-header">
+              <span class="role-badge" :style="roleBadgeStyle(r.key)">{{ r.label }}</span>
+            </div>
             <ul class="perm-list">
-              <li>Full player data access</li>
-              <li>Edit money, job, group, character</li>
-              <li>Edit vehicles and plates</li>
-              <li>Edit jobs and grade info</li>
-              <li>View audit logs</li>
-              <li>Manage staff accounts</li>
-              <li>Delete accounts &amp; edit roles</li>
+              <li v-if="r.locked">Full access — all pages &amp; actions</li>
+              <template v-else>
+                <li>{{ r.pages.length }} page{{ r.pages.length !== 1 ? 's' : '' }} accessible</li>
+                <li :class="{ 'perm-no': !r.canEdit }">{{ r.canEdit ? 'Can edit records' : 'Read-only access' }}</li>
+                <li :class="{ 'perm-no': !r.canDelete }">{{ r.canDelete ? 'Can delete records' : 'Cannot delete records' }}</li>
+              </template>
             </ul>
           </div>
-
-          <div class="perm-role">
-            <div class="perm-role-header"><span class="role-badge role-admin">Admin</span></div>
-            <ul class="perm-list">
-              <li>Full player data access</li>
-              <li>Edit money, job, group, character</li>
-              <li>Edit vehicles and plates</li>
-              <li>Edit jobs and grade info</li>
-              <li class="perm-no">No log access</li>
-              <li class="perm-no">No account management</li>
-            </ul>
-          </div>
-
-          <div class="perm-role">
-            <div class="perm-role-header"><span class="role-badge role-viewer">Viewer</span></div>
-            <ul class="perm-list">
-              <li>View player data (read-only)</li>
-              <li class="perm-no">No edit access</li>
-              <li class="perm-no">No log access</li>
-              <li class="perm-no">No account management</li>
-            </ul>
-          </div>
+          <div v-if="!roles.length" style="font-size:12px;color:var(--text-muted)">Loading…</div>
         </div>
 
       </div>
@@ -142,9 +119,7 @@
         <div class="form-group">
           <label>Role</label>
           <select v-model="form.role">
-            <option value="viewer">Read only access</option>
-            <option value="admin">Admin</option>
-            <option value="management">Management</option>
+            <option v-for="r in roles" :key="r.key" :value="r.key">{{ r.label }}</option>
           </select>
         </div>
         <div v-if="createError" class="error-msg">{{ createError }}</div>
@@ -205,13 +180,14 @@ import axios from 'axios'
 import { useAuth } from '../context/useAuth.js'
 
 const { user } = useAuth()
-const isAdmin = computed(() => user.value?.role === 'management')
+const isAdmin = computed(() => ['owner', 'management'].includes(user.value?.role))
 
 const staff = ref([])
+const roles = ref([])
 const createModal = ref(false)
 const creating = ref(false)
 const createError = ref('')
-const form = ref({ username: '', password: '', role: 'viewer' })
+const form = ref({ username: '', password: '', role: '' })
 const editingRole = ref(null)
 const editRoleVal = ref('')
 const savingRole = ref(false)
@@ -242,10 +218,49 @@ async function load() {
   staff.value = data
 }
 
-function roleLabel(r) { return { admin: 'Admin', management: 'Management', viewer: 'Viewer' }[r] || r }
+function defaultRoleColor(key) {
+  if (key === 'management') return '#dc2626'
+  if (key === 'admin')      return '#ec4899'
+  if (key === 'viewer')     return '#9ca3af'
+  return '#8b5cf6'
+}
+
+async function loadRoles() {
+  try {
+    const { data } = await axios.get('/api/permissions')
+    const BUILTIN_ORDER = { management: 0, admin: 1, viewer: 2 }
+    roles.value = Object.entries(data)
+      .map(([key, val]) => ({
+        key,
+        label: val.label || key,
+        locked: !!val.locked,
+        pages: val.pages || [],
+        canEdit: !!val.canEdit,
+        canDelete: !!val.canDelete,
+        color: val.color || defaultRoleColor(key),
+        order: val.order ?? (BUILTIN_ORDER[key] ?? 99),
+      }))
+      .sort((a, b) => {
+        if (a.locked !== b.locked) return b.locked - a.locked
+        if (a.order !== b.order) return a.order - b.order
+        return a.label.localeCompare(b.label)
+      })
+  } catch {}
+}
+
+function roleLabel(r) { return roles.value.find(x => x.key === r)?.label || r }
+
+function roleBadgeStyle(key) {
+  const color = roles.value.find(x => x.key === key)?.color || defaultRoleColor(key)
+  return { background: color + '1f', color }
+}
 function fmtDate(ts) { return ts ? new Date(ts).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—' }
 
-function openCreate() { form.value = { username: '', password: '', role: 'viewer' }; createError.value = ''; createModal.value = true }
+function openCreate() {
+  const defaultRole = roles.value.find(r => !r.locked)?.key || ''
+  form.value = { username: '', password: '', role: defaultRole }
+  createError.value = ''; createModal.value = true
+}
 
 async function createStaff() {
   createError.value = ''; creating.value = true
@@ -336,19 +351,16 @@ async function doDelete() {
   finally { deleting.value = false }
 }
 
-onMounted(load)
+onMounted(() => { load(); loadRoles() })
 </script>
 
 <style scoped>
 .am-layout { display: flex; gap: 24px; align-items: flex-start; }
 
 .role-badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 11.5px; font-weight: 700; }
-.role-admin      { background: var(--brand-pink-dim); color: var(--brand-pink); }
-.role-management { background: rgba(220,38,38,0.12);   color: #dc2626; }
-.role-viewer     { background: rgba(255,255,255,0.07); color: var(--text-secondary); }
 
 .status-badge { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 20px; font-size: 11px; font-weight: 600; }
-.status-active   { background: rgba(74,222,128,0.1);  color: var(--green); }
+.status-active   { background: rgba(255,255,255,0.07); color: var(--text-secondary); }
 .status-disabled { background: rgba(248,113,113,0.1); color: var(--red); }
 .status-locked   { background: rgba(251,146,60,0.1);  color: var(--orange); }
 
@@ -361,8 +373,8 @@ onMounted(load)
 .btn-danger:hover { background: var(--red); color: #fff; }
 .btn-disable { background: rgba(248,113,113,0.1); color: var(--red); border: 1px solid rgba(248,113,113,0.2); border-radius: var(--radius); padding: 5px 11px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s; font-family: inherit; }
 .btn-disable:hover { background: var(--red-dim); }
-.btn-enable  { background: rgba(74,222,128,0.1); color: var(--green); border: 1px solid rgba(74,222,128,0.2); border-radius: var(--radius); padding: 5px 11px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s; font-family: inherit; }
-.btn-enable:hover { background: rgba(74,222,128,0.2); }
+.btn-enable  { background: rgba(255,255,255,0.07); color: var(--text-secondary); border: 1px solid rgba(255,255,255,0.12); border-radius: var(--radius); padding: 5px 11px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s; font-family: inherit; }
+.btn-enable:hover { background: rgba(255,255,255,0.12); }
 
 .perm-card { width: 240px; flex-shrink: 0; background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px; }
 .perm-title { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-muted); margin-bottom: 16px; }
@@ -371,13 +383,14 @@ onMounted(load)
 .perm-role-header { margin-bottom: 8px; }
 .perm-list { list-style: none; display: flex; flex-direction: column; gap: 5px; }
 .perm-list li { font-size: 12px; color: var(--text-secondary); padding-left: 16px; position: relative; }
-.perm-list li::before { content: '✓'; position: absolute; left: 0; color: var(--green); font-size: 11px; }
+.perm-list li::before { content: '✓'; position: absolute; left: 0; color: var(--text-muted); font-size: 11px; }
 .perm-list li.perm-no { color: var(--text-muted); }
 .perm-list li.perm-no::before { content: '✕'; color: var(--red); opacity: 0.5; }
 
 .toast { position: fixed; bottom: 24px; right: 24px; z-index: 2000; padding: 12px 20px; border-radius: var(--radius); font-size: 13px; font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,0.5); pointer-events: none; }
-.toast-success { background: var(--bg-elevated); border: 1px solid var(--green); color: var(--green); }
+.toast-success { background: var(--bg-elevated); border: 1px solid var(--border-strong); color: var(--text-primary); }
 .toast-error   { background: var(--bg-elevated); border: 1px solid var(--red);   color: var(--red); }
 .toast-enter-active, .toast-leave-active { transition: all 0.2s; }
 .toast-enter-from, .toast-leave-to { opacity: 0; transform: translateY(8px); }
 </style>
+

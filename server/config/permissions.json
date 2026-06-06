@@ -1,0 +1,137 @@
+{
+  "admin": {
+    "pages": [
+      "players",
+      "flagged",
+      "vehicles",
+      "inventory",
+      "jobs",
+      "housing",
+      "billing",
+      "vehicle-catalog",
+      "phones",
+      "content-audit",
+      "reports"
+    ],
+    "canEdit": true,
+    "canDelete": true,
+    "label": "Administrator",
+    "color": "#e43b11",
+    "order": 3
+  },
+  "management": {
+    "pages": [
+      "players",
+      "flagged",
+      "vehicles",
+      "inventory",
+      "jobs",
+      "housing",
+      "billing",
+      "staff",
+      "notifications",
+      "logs",
+      "content-audit",
+      "sql-browser",
+      "permissions",
+      "phones",
+      "vehicle-catalog",
+      "query-runner",
+      "reports"
+    ],
+    "canEdit": true,
+    "canDelete": true,
+    "label": "Management",
+    "color": "#dc2626",
+    "order": 1,
+    "canRunSavedQueries": true,
+    "canRunCustomSQL": true,
+    "canRunWriteSQL": true,
+    "canExport": true,
+    "canViewAuditLogs": true,
+    "canViewIPs": true,
+    "canViewSensitive": true
+  },
+  "senior_moderator": {
+    "label": "Senior Moderator",
+    "locked": false,
+    "pages": [
+      "players",
+      "flagged",
+      "vehicles",
+      "inventory",
+      "jobs",
+      "housing",
+      "billing",
+      "phones",
+      "vehicle-catalog",
+      "content-audit",
+      "reports"
+    ],
+    "canEdit": false,
+    "canDelete": false,
+    "color": "#a98523",
+    "order": 4
+  },
+  "lead_developer": {
+    "label": "Lead Developer",
+    "locked": false,
+    "pages": [
+      "players",
+      "flagged",
+      "vehicles",
+      "inventory",
+      "jobs",
+      "housing",
+      "billing",
+      "audit",
+      "content-audit",
+      "sql-browser",
+      "vehicle-catalog",
+      "phones",
+      "query-runner",
+      "reports"
+    ],
+    "canEdit": true,
+    "canDelete": true,
+    "color": "#6ce47a",
+    "order": 2,
+    "canRunSavedQueries": true,
+    "canRunCustomSQL": true,
+    "canRunWriteSQL": true,
+    "canExport": true
+  },
+  "owner": {
+    "label": "Owner",
+    "locked": true,
+    "pages": [
+      "players",
+      "flagged",
+      "vehicles",
+      "inventory",
+      "jobs",
+      "housing",
+      "billing",
+      "staff",
+      "permissions",
+      "notifications",
+      "logs",
+      "sql-browser"
+    ],
+    "canEdit": true,
+    "canDelete": true,
+    "color": "#2596be",
+    "order": 0
+  },
+  "moderator": {
+    "label": "Moderator",
+    "locked": false,
+    "pages": [
+      "flagged"
+    ],
+    "canEdit": true,
+    "canDelete": true,
+    "color": "#c19f25",
+    "order": 5
+  }
+}

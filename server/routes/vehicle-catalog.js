@@ -1,0 +1,75 @@
+const express = require('express');
+const db = require('../db');
+const { authMiddleware, adminOrManagement } = require('../middleware');
+
+const router = express.Router();
+
+// GET /api/vehicle-catalog?search=&category=&page=1&limit=50
+router.get('/', authMiddleware, async (req, res) => {
+  const { search = '', category = '', page = 1, limit = 50 } = req.query;
+  const offset = (parseInt(page) - 1) * parseInt(limit);
+  try {
+    const where = [];
+    const params = [];
+    if (search)   { where.push('(name LIKE ? OR model LIKE ?)'); params.push(`%${search}%`, `%${search}%`); }
+    if (category) { where.push('category = ?'); params.push(category); }
+    const whereStr = where.length ? 'WHERE ' + where.join(' AND ') : '';
+
+    const [rows] = await db.query(
+      `SELECT name, model, price, category FROM vehicles ${whereStr} ORDER BY category, name LIMIT ? OFFSET ?`,
+      [...params, parseInt(limit), offset]
+    );
+    const [[{ total }]] = await db.query(
+      `SELECT COUNT(*) as total FROM vehicles ${whereStr}`,
+      params
+    );
+    const [catRows] = await db.query(
+      'SELECT DISTINCT category FROM vehicles WHERE category IS NOT NULL AND category != \'\' ORDER BY category'
+    );
+    res.json({ vehicles: rows, total, categories: catRows.map(r => r.category) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/vehicle-catalog
+router.post('/', authMiddleware, adminOrManagement, async (req, res) => {
+  const { name, model, price, category } = req.body;
+  if (!name || !model) return res.status(400).json({ error: 'name and model are required' });
+  try {
+    await db.query(
+      'INSERT INTO vehicles (name, model, price, category) VALUES (?, ?, ?, ?)',
+      [name.trim(), model.trim().toLowerCase(), parseInt(price) || 0, category || null]
+    );
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PUT /api/vehicle-catalog/:model
+router.put('/:model', authMiddleware, adminOrManagement, async (req, res) => {
+  const oldModel = req.params.model;
+  const { name, price, category, model: newModel } = req.body;
+  try {
+    await db.query(
+      'UPDATE vehicles SET name=?, price=?, category=?, model=? WHERE model=?',
+      [name.trim(), parseInt(price) || 0, category || null, (newModel || oldModel).trim().toLowerCase(), oldModel]
+    );
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// DELETE /api/vehicle-catalog/:model
+router.delete('/:model', authMiddleware, adminOrManagement, async (req, res) => {
+  try {
+    await db.query('DELETE FROM vehicles WHERE model=?', [req.params.model]);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+module.exports = router;

@@ -1,13 +1,26 @@
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const axios = require('axios');
+const fs = require('fs');
+const path = require('path');
 const rateLimit = require('express-rate-limit');
+
+const PERMISSIONS_PATH = path.join(__dirname, '../config/permissions.json');
+function getValidRoles() {
+  try {
+    if (fs.existsSync(PERMISSIONS_PATH)) {
+      return Object.keys(JSON.parse(fs.readFileSync(PERMISSIONS_PATH, 'utf8')));
+    }
+  } catch {}
+  return ['admin', 'management', 'viewer'];
+}
 const {
-  validateUser, findByDiscordId,
+  validateUser, findById, findByDiscordId,
   listUsers, createUser, updateUser, deleteUser,
-  toggleDisable, unlockUser, linkDiscord, unlinkDiscord,
+  toggleDisable, unlockUser, linkDiscord, unlinkDiscord, changePassword,
 } = require('../users');
-const { authMiddleware, managementOnly, logDirect } = require('../middleware');
+const { authMiddleware, requirePage, logDirect } = require('../middleware');
+const staffOnly = requirePage('access-control');
 require('dotenv').config();
 
 const router = express.Router();
@@ -62,17 +75,39 @@ router.post('/login', loginLimiter, async (req, res) => {
   res.json({ token, user });
 });
 
-// ── GET /api/auth/me ──
-router.get('/me', authMiddleware, (req, res) => res.json({ user: req.user }));
+// ── GET /api/auth/me — returns fresh user from DB + new token with current role ──
+router.get('/me', authMiddleware, (req, res) => {
+  const fresh = findById(req.user.id);
+  if (!fresh) return res.status(401).json({ error: 'Account not found' });
+  if (fresh.disabled) return res.status(403).json({ error: 'Account disabled' });
+  const token = jwt.sign(
+    { id: fresh.id, username: fresh.username, role: fresh.role },
+    process.env.JWT_SECRET,
+    { expiresIn: '12h' }
+  );
+  res.json({ user: fresh, token });
+});
+
+// ── PUT /api/auth/password — change own password ──
+router.put('/password', authMiddleware, async (req, res) => {
+  const { currentPassword, newPassword } = req.body;
+  if (!currentPassword || !newPassword) return res.status(400).json({ error: 'Both current and new password are required' });
+  if (newPassword.length < 8) return res.status(400).json({ error: 'New password must be at least 8 characters' });
+  try {
+    await changePassword(req.user.id, currentPassword, newPassword);
+    logDirect(req.user.username, 'Changed own password', null, {}, req.ip);
+    res.json({ ok: true });
+  } catch (err) { res.status(400).json({ error: err.message }); }
+});
 
 // ── GET /api/auth/staff ──
-router.get('/staff', authMiddleware, managementOnly, (req, res) => res.json(listUsers()));
+router.get('/staff', authMiddleware, staffOnly, (req, res) => res.json(listUsers()));
 
 // ── POST /api/auth/staff — create account ──
-router.post('/staff', authMiddleware, managementOnly, async (req, res) => {
+router.post('/staff', authMiddleware, staffOnly, async (req, res) => {
   const { username, password, role } = req.body;
   if (!username || !password) return res.status(400).json({ error: 'Username and password required' });
-  if (!['admin', 'management', 'viewer'].includes(role)) return res.status(400).json({ error: 'Invalid role' });
+  if (!getValidRoles().includes(role)) return res.status(400).json({ error: 'Invalid role' });
   try {
     const user = await createUser(username, password, role);
     res.json(user);
@@ -80,15 +115,15 @@ router.post('/staff', authMiddleware, managementOnly, async (req, res) => {
 });
 
 // ── PUT /api/auth/staff/:id — update role ──
-router.put('/staff/:id', authMiddleware, managementOnly, async (req, res) => {
+router.put('/staff/:id', authMiddleware, staffOnly, async (req, res) => {
   const { role } = req.body;
-  if (!['admin', 'management', 'viewer'].includes(role)) return res.status(400).json({ error: 'Invalid role' });
+  if (!getValidRoles().includes(role)) return res.status(400).json({ error: 'Invalid role' });
   try { res.json(updateUser(req.params.id, { role })); }
   catch (err) { res.status(400).json({ error: err.message }); }
 });
 
 // ── PATCH /api/auth/staff/:id/disable — toggle disabled ──
-router.patch('/staff/:id/disable', authMiddleware, managementOnly, (req, res) => {
+router.patch('/staff/:id/disable', authMiddleware, staffOnly, (req, res) => {
   try {
     const user = toggleDisable(req.params.id);
     logDirect(req.user?.username, user.disabled ? 'Disabled staff account' : 'Enabled staff account', user.username, {}, req.ip);
@@ -97,7 +132,7 @@ router.patch('/staff/:id/disable', authMiddleware, managementOnly, (req, res) =>
 });
 
 // ── PATCH /api/auth/staff/:id/unlock — clear lockout ──
-router.patch('/staff/:id/unlock', authMiddleware, managementOnly, (req, res) => {
+router.patch('/staff/:id/unlock', authMiddleware, staffOnly, (req, res) => {
   try {
     const user = unlockUser(req.params.id);
     logDirect(req.user?.username, 'Unlocked staff account', user.username, {}, req.ip);
@@ -106,7 +141,7 @@ router.patch('/staff/:id/unlock', authMiddleware, managementOnly, (req, res) => 
 });
 
 // ── POST /api/auth/staff/:id/discord — link Discord ID ──
-router.post('/staff/:id/discord', authMiddleware, managementOnly, (req, res) => {
+router.post('/staff/:id/discord', authMiddleware, staffOnly, (req, res) => {
   const { discordId, discordUsername } = req.body;
   if (!discordId) return res.status(400).json({ error: 'discordId required' });
   try {
@@ -117,7 +152,7 @@ router.post('/staff/:id/discord', authMiddleware, managementOnly, (req, res) => 
 });
 
 // ── DELETE /api/auth/staff/:id/discord — unlink Discord ──
-router.delete('/staff/:id/discord', authMiddleware, managementOnly, (req, res) => {
+router.delete('/staff/:id/discord', authMiddleware, staffOnly, (req, res) => {
   try {
     const user = unlinkDiscord(req.params.id);
     logDirect(req.user?.username, 'Unlinked Discord account', user.username, {}, req.ip);
@@ -126,7 +161,7 @@ router.delete('/staff/:id/discord', authMiddleware, managementOnly, (req, res) =
 });
 
 // ── DELETE /api/auth/staff/:id ──
-router.delete('/staff/:id', authMiddleware, managementOnly, async (req, res) => {
+router.delete('/staff/:id', authMiddleware, staffOnly, async (req, res) => {
   try { deleteUser(req.params.id); res.json({ success: true }); }
   catch (err) { res.status(400).json({ error: err.message }); }
 });

@@ -1,6 +1,27 @@
 const jwt = require('jsonwebtoken');
+const fs = require('fs');
+const path = require('path');
 const db = require('./db');
+const { findById } = require('./users');
 require('dotenv').config();
+
+const PERMS_PATH = path.join(__dirname, 'config/permissions.json');
+function loadPermsSync() {
+  try { return JSON.parse(fs.readFileSync(PERMS_PATH, 'utf8')); } catch { return {}; }
+}
+
+// Old page keys that map to access-control (backward compat during migration)
+const PAGE_ALIASES = { 'access-control': ['access-control', 'staff', 'permissions'] };
+
+// Dynamic page-based access check — reads permissions.json on every call
+function requirePage(page) {
+  const accepted = PAGE_ALIASES[page] || [page];
+  return (req, res, next) => {
+    const role = loadPermsSync()[req.user?.role];
+    if (role && (role.locked || accepted.some(p => (role.pages || []).includes(p)))) return next();
+    res.status(403).json({ error: 'Insufficient permissions' });
+  };
+}
 
 // Routes to skip entirely (noisy, low-value)
 const SKIP_PATHS = ['/api/auth/me', '/api/stats'];
@@ -24,6 +45,7 @@ const ACTION_LABELS = {
   'POST /api/players/:identifier/transactions':                () => 'Added invoice',
   'PUT /api/players/:identifier/transactions/:id':             () => 'Edited invoice',
   'DELETE /api/players/:identifier/transactions/:id':          () => 'Deleted invoice',
+  'PUT /api/players/:identifier/address':                      () => 'Edited player address',
   'PUT /api/players/:identifier/disable':                      () => 'Toggled character disabled state',
   'DELETE /api/players/:identifier':                           () => 'Deleted character',
   'POST /api/jobs':                                            () => 'Created job',
@@ -100,6 +122,12 @@ function authMiddleware(req, res, next) {
   const token = header.startsWith('Bearer ') ? header.slice(7) : header;
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const user = findById(decoded.id);
+    if (!user) return res.status(401).json({ error: 'Account not found' });
+    if (user.disabled) return res.status(403).json({ error: 'Account disabled' });
+    if (user.revokedAt && decoded.iat < new Date(user.revokedAt).getTime() / 1000) {
+      return res.status(401).json({ error: 'Session revoked. Please sign in again.' });
+    }
     req.user = decoded;
     next();
   } catch (err) {
@@ -108,7 +136,7 @@ function authMiddleware(req, res, next) {
 }
 
 function adminOnly(req, res, next) {
-  if (req.user.role !== 'admin') {
+  if (!['owner', 'management', 'admin'].includes(req.user.role)) {
     return res.status(403).json({ error: 'Admin access required' });
   }
   next();
@@ -116,7 +144,7 @@ function adminOnly(req, res, next) {
 
 // Admin or management can perform data edits (management > admin)
 function adminOrManagement(req, res, next) {
-  if (req.user.role !== 'admin' && req.user.role !== 'management') {
+  if (!['owner', 'management', 'admin'].includes(req.user.role)) {
     return res.status(403).json({ error: 'Insufficient permissions' });
   }
   next();
@@ -124,7 +152,7 @@ function adminOrManagement(req, res, next) {
 
 // Management only — logs, account management
 function managementOnly(req, res, next) {
-  if (req.user.role !== 'management') {
+  if (!['owner', 'management'].includes(req.user.role)) {
     return res.status(403).json({ error: 'Management access required' });
   }
   next();
@@ -133,4 +161,4 @@ function managementOnly(req, res, next) {
 // Kept as alias for backwards compat
 const managementOrAdmin = adminOrManagement;
 
-module.exports = { authMiddleware, adminOnly, adminOrManagement, managementOnly, managementOrAdmin, auditLog, logDirect };
+module.exports = { authMiddleware, adminOnly, adminOrManagement, managementOnly, managementOrAdmin, requirePage, auditLog, logDirect };

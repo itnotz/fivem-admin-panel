@@ -76,6 +76,7 @@ async function validateUser(username, password) {
   // Success — reset counters
   users[idx].failedAttempts = 0;
   users[idx].lockedUntil = null;
+  users[idx].revokedAt = null;
   saveUsers(users);
   return { user: safeUser(user) };
 }
@@ -162,6 +163,15 @@ function deleteUser(id) {
   saveUsers(users);
 }
 
+function revokeSession(id) {
+  const users = loadUsers();
+  const idx = users.findIndex(u => u.id === id);
+  if (idx === -1) throw new Error('User not found');
+  users[idx].revokedAt = new Date().toISOString();
+  saveUsers(users);
+  return safeUser(users[idx]);
+}
+
 function safeUser(u) {
   return {
     id: u.id,
@@ -169,14 +179,31 @@ function safeUser(u) {
     role: u.role,
     disabled: u.disabled || false,
     lockedUntil: u.lockedUntil || null,
+    revokedAt: u.revokedAt || null,
     discordId: u.discordId || null,
     discordUsername: u.discordUsername || null,
     createdAt: u.createdAt,
   };
 }
 
+function findById(id) {
+  const u = loadUsers().find(u => u.id === id);
+  return u ? safeUser(u) : null;
+}
+
+async function changePassword(id, currentPassword, newPassword) {
+  const users = loadUsers();
+  const idx = users.findIndex(u => u.id === id);
+  if (idx === -1) throw new Error('User not found');
+  const valid = await bcrypt.compare(currentPassword, users[idx].password);
+  if (!valid) throw new Error('Current password is incorrect');
+  users[idx].password = await bcrypt.hash(newPassword, 12);
+  saveUsers(users);
+}
+
 module.exports = {
-  createUser, validateUser, findByDiscordId,
+  createUser, validateUser, findById, findByDiscordId,
   listUsers, updateUser, deleteUser,
-  toggleDisable, unlockUser, linkDiscord, unlinkDiscord,
+  toggleDisable, unlockUser, linkDiscord, unlinkDiscord, changePassword,
+  revokeSession,
 };

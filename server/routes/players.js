@@ -238,8 +238,14 @@ router.get('/:identifier', authMiddleware, async (req, res) => {
     user.group_name = user.group || 'user';
 
     try {
-      const [[mdt]] = await db.query('SELECT photoId FROM mdt_char_profiles WHERE identifier = ?', [identifier]);
+      const [[mdt]] = await db.query('SELECT photoId, contact FROM mdt_char_profiles WHERE identifier = ?', [identifier]);
       if (mdt?.photoId) user.photoId = mdt.photoId;
+      if (mdt?.contact) {
+        try {
+          const contact = typeof mdt.contact === 'string' ? JSON.parse(mdt.contact) : mdt.contact;
+          if (contact?.address) user.address = contact.address;
+        } catch {}
+      }
     } catch {}
 
     try {
@@ -247,7 +253,7 @@ router.get('/:identifier', authMiddleware, async (req, res) => {
       const computedLicense = 'license:' + hash;
       console.log('[flags] identifier:', identifier, '→ license:', computedLicense);
       const [flags] = await db.query(
-        `SELECT f.id, f.reason, f.flagged, f.admin_only, f.timestamp, f.added_by,
+        `SELECT f.id, f.license, f.reason, f.flagged, f.admin_only, f.timestamp, f.added_by, f.notify,
                 CONCAT(a.firstname, ' ', a.lastname) AS added_by_name
          FROM flagged_users f
          LEFT JOIN users a ON a.identifier = f.added_by
@@ -408,16 +414,22 @@ router.patch('/:identifier/vehicles/:plate/fav', authMiddleware, async (req, res
 // PUT /api/players/:identifier/vehicles/:plate
 router.put('/:identifier/vehicles/:plate', authMiddleware, adminOrManagement, async (req, res) => {
   const oldPlate = req.params.plate;
-  const { newPlate, type, stored, impound, nickname } = req.body;
+  const { newPlate, type, stored, impound, nickname, newOwner } = req.body;
   const finalPlate = (newPlate || '').trim().toUpperCase() || oldPlate;
+  const transferTo = (newOwner || '').trim() || null;
 
   try {
+    if (transferTo) {
+      const [[ownerRow]] = await db.query(`SELECT identifier FROM users WHERE identifier = ? LIMIT 1`, [transferTo]);
+      if (!ownerRow) return res.status(400).json({ error: `Player identifier "${transferTo}" not found` });
+    }
+
     const [[row]] = await db.query(
-      `SELECT plate, type, stored, impound, vehicle FROM owned_vehicles WHERE plate = ?`, [oldPlate]
+      `SELECT plate, type, stored, impound, vehicle, owner FROM owned_vehicles WHERE plate = ?`, [oldPlate]
     );
     let vehicleJson = null;
     if (row) {
-      req.auditBefore = { plate: row.plate, type: row.type, stored: row.stored, impound: row.impound };
+      req.auditBefore = { plate: row.plate, type: row.type, stored: row.stored, impound: row.impound, owner: row.owner };
       let props = {};
       try { props = typeof row.vehicle === 'string' ? JSON.parse(row.vehicle) : row.vehicle || {}; } catch {}
       if (finalPlate !== oldPlate) props.plate = finalPlate;
@@ -427,10 +439,11 @@ router.put('/:identifier/vehicles/:plate', authMiddleware, adminOrManagement, as
     const sets = ['type=?', 'stored=?', 'impound=?', 'plate=?', 'nickname=?'];
     const vals = [type || null, stored ? 1 : 0, impound ? 1 : 0, finalPlate, nickname || null];
     if (vehicleJson !== null) { sets.push('vehicle=?'); vals.push(vehicleJson); }
+    if (transferTo) { sets.push('owner=?'); vals.push(transferTo); }
     vals.push(oldPlate);
 
     await db.query(`UPDATE owned_vehicles SET ${sets.join(', ')} WHERE plate=?`, vals);
-    res.json({ success: true, plate: finalPlate });
+    res.json({ success: true, plate: finalPlate, owner: transferTo || undefined });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -552,6 +565,29 @@ router.put('/:identifier/disable', authMiddleware, adminOrManagement, async (req
     req.auditBefore = { disabled: row.disabled };
     await db.query('UPDATE users SET disabled = ? WHERE identifier = ?', [newVal, identifier]);
     res.json({ success: true, disabled: newVal });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PUT /api/players/:identifier/address - update MDT address
+router.put('/:identifier/address', authMiddleware, adminOrManagement, async (req, res) => {
+  const { identifier } = req.params;
+  const { address } = req.body;
+  try {
+    const [[mdt]] = await db.query('SELECT contact FROM mdt_char_profiles WHERE identifier = ?', [identifier]);
+    let contact = {};
+    if (mdt?.contact) {
+      try { contact = typeof mdt.contact === 'string' ? JSON.parse(mdt.contact) : mdt.contact; } catch {}
+    }
+    contact.address = address || '';
+    const contactJson = JSON.stringify(contact);
+    if (mdt) {
+      await db.query('UPDATE mdt_char_profiles SET contact = ? WHERE identifier = ?', [contactJson, identifier]);
+    } else {
+      await db.query('INSERT INTO mdt_char_profiles (identifier, contact) VALUES (?, ?)', [identifier, contactJson]);
+    }
+    res.json({ success: true, address: contact.address });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -778,6 +814,44 @@ router.get('/:identifier/auditlog', authMiddleware, async (req, res) => {
       [identifier]
     );
     res.json(rows);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// GET /api/players/:identifier/phones
+router.get('/:identifier/phones', authMiddleware, async (req, res) => {
+  const { identifier } = req.params;
+  try {
+    const [rows] = await db.query(
+      `SELECT p.id, p.phone_number, p.name, p.is_setup, p.assigned, p.last_seen,
+              tw.username AS twitter_username, tw.display_name AS twitter_display, tw.verified AS twitter_verified,
+              ig.username AS ig_username, ig.display_name AS ig_display, ig.verified AS ig_verified,
+              dc.username AS dc_username
+       FROM phone_phones p
+       LEFT JOIN phone_twitter_accounts tw ON tw.phone_number = p.phone_number
+       LEFT JOIN phone_instagram_accounts ig ON ig.phone_number = p.phone_number
+       LEFT JOIN phone_darkchat_accounts dc ON dc.phone_number = p.phone_number
+       WHERE p.owner_id = ? ORDER BY p.last_seen DESC`,
+      [identifier]
+    );
+    res.json(rows);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// PUT /api/players/:identifier/phones/:phoneId
+router.put('/:identifier/phones/:phoneId', authMiddleware, adminOrManagement, async (req, res) => {
+  const { phone_number, name } = req.body;
+  try {
+    await db.query('UPDATE phone_phones SET phone_number = ?, name = ? WHERE id = ?',
+      [phone_number, name, req.params.phoneId]);
+    res.json({ success: true });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// DELETE /api/players/:identifier/phones/:phoneId
+router.delete('/:identifier/phones/:phoneId', authMiddleware, adminOrManagement, async (req, res) => {
+  try {
+    await db.query('DELETE FROM phone_phones WHERE id = ?', [req.params.phoneId]);
+    res.json({ success: true });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 

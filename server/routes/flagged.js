@@ -59,15 +59,17 @@ router.post('/', authMiddleware, adminOrManagement, async (req, res) => {
 router.put('/:id', authMiddleware, adminOrManagement, async (req, res) => {
   const { license, reason, flagged, admin_only, added_by, notify } = req.body;
   try {
+    const [[existing]] = await db.query('SELECT license, added_by, notify FROM flagged_users WHERE id = ?', [req.params.id]);
+    if (!existing) return res.status(404).json({ error: 'Flag not found' });
     await db.query(
       `UPDATE flagged_users SET license=?, reason=?, flagged=?, admin_only=?, added_by=?, notify=? WHERE id=?`,
       [
-        license || null,
+        license || existing.license,
         reason,
         parseInt(flagged) >= 0 ? parseInt(flagged) : 1,
         admin_only ? 1 : 0,
-        added_by || null,
-        JSON.stringify(Array.isArray(notify) ? notify : []),
+        added_by || existing.added_by || null,
+        JSON.stringify(Array.isArray(notify) ? notify : (existing.notify ? JSON.parse(existing.notify) : [])),
         req.params.id
       ]
     );

@@ -6,6 +6,29 @@
     </div>
 
     <div class="page-body">
+      <!-- Summary strip -->
+      <div class="summary-strip">
+        <div class="sum-stat">
+          <div class="sum-val">{{ total.toLocaleString() }}</div>
+          <div class="sum-label">Total Actions</div>
+        </div>
+        <div class="sum-divider" />
+        <div class="sum-stat">
+          <div class="sum-val">{{ todayCount }}</div>
+          <div class="sum-label">Today</div>
+        </div>
+        <div class="sum-divider" />
+        <div class="sum-stat">
+          <div class="sum-val">{{ uniqueActors }}</div>
+          <div class="sum-label">Staff Active</div>
+        </div>
+        <div class="sum-divider" />
+        <div class="sum-stat">
+          <div class="sum-val sum-pink">{{ topActor || '—' }}</div>
+          <div class="sum-label">Most Active</div>
+        </div>
+      </div>
+
       <div class="toolbar">
         <input v-model="search" type="text" placeholder="Search by staff, action or target…" @input="debounceSearch" style="max-width:340px" />
         <div class="filter-pills">
@@ -142,6 +165,15 @@ const expanded = ref(null)
 const showAllFields = ref(false)
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / limit)))
+
+const todayKey   = new Date().toLocaleDateString('en-CA')
+const todayCount  = computed(() => logs.value.filter(l => new Date(l.created_at).toLocaleDateString('en-CA') === todayKey).length)
+const uniqueActors = computed(() => new Set(logs.value.map(l => l.performed_by)).size)
+const topActor    = computed(() => {
+  const counts = {}
+  for (const l of logs.value) counts[l.performed_by] = (counts[l.performed_by] || 0) + 1
+  return Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] || ''
+})
 
 const FILTERS = [
   { key: '',       label: 'All' },
@@ -287,6 +319,13 @@ onMounted(load)
 </script>
 
 <style scoped>
+.summary-strip { display: flex; align-items: center; background: var(--bg-elevated); border: 1px solid var(--border-light); border-radius: 12px; padding: 16px 20px; margin-bottom: 16px; gap: 0; }
+.sum-stat { display: flex; flex-direction: column; align-items: center; flex: 1; }
+.sum-val { font-size: 22px; font-weight: 800; color: #fff; line-height: 1; }
+.sum-pink { font-size: 15px; color: var(--accent-hover); }
+.sum-label { font-size: 11px; color: var(--text-muted); margin-top: 4px; text-transform: uppercase; letter-spacing: .05em; }
+.sum-divider { width: 1px; height: 36px; background: var(--border-light); flex-shrink: 0; }
+
 .toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
 .filter-pills { display: flex; gap: 5px; flex-wrap: wrap; }
 .pill { display: flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 20px; border: 1px solid var(--border); background: transparent; color: var(--text-muted); font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s; }
@@ -318,7 +357,7 @@ onMounted(load)
   cursor: pointer;
   transition: background 0.1s;
 }
-.log-row:hover { background: rgba(255,255,255,0.03); }
+.log-row:hover { background: var(--bg-hover); }
 
 /* Stripe */
 .type-stripe { width: 4px; height: 100%; min-height: 40px; border-radius: 0; align-self: stretch; flex-shrink: 0; }
@@ -339,7 +378,7 @@ onMounted(load)
 .col-staff { display: flex; align-items: center; gap: 8px; overflow: hidden; }
 .staff-avatar { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; flex-shrink: 0; }
 .avatar-edit    { background: rgba(251,191,36,0.15);  color: #fbbf24; }
-.avatar-create  { background: rgba(74,222,128,0.15);  color: #4ade80; }
+.avatar-create  { background: rgba(100,116,139,0.15); color: #94A3B8; }
 .avatar-delete  { background: rgba(248,113,113,0.15); color: #f87171; }
 .avatar-failed  { background: rgba(248,113,113,0.15); color: #f87171; }
 .avatar-login   { background: rgba(56,189,248,0.15);  color: #38bdf8; }
@@ -357,25 +396,24 @@ onMounted(load)
 .target-pill { font-size: 10.5px; font-family: 'JetBrains Mono', monospace; color: var(--text-muted); background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 6px; padding: 1px 7px; white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
 .target-pill-name { font-family: inherit !important; font-size: 12px !important; font-weight: 600; color: var(--text-secondary) !important; }
 
-.target-block { padding: 10px 12px; background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 10px; }
+.target-block { padding: 10px 12px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 10px; }
 .target-block-name { font-size: 14px; font-weight: 700; color: var(--text-primary); margin-bottom: 3px; }
 .target-block-id { font-size: 11px; font-family: 'JetBrains Mono', monospace; color: var(--text-muted); }
-.ip-text { font-size: 10px; color: rgba(255,255,255,0.2); font-family: 'JetBrains Mono', monospace; }
+.ip-text { font-size: 10px; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; }
 
 /* Badge */
-.col-badge { }
 .lbadge { display: inline-block; padding: 2px 9px; border-radius: 20px; font-size: 10px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; }
 .lbadge-edit    { background: rgba(251,191,36,0.12);  color: #fbbf24; border: 1px solid rgba(251,191,36,0.2); }
-.lbadge-create  { background: rgba(74,222,128,0.12);  color: #4ade80; border: 1px solid rgba(74,222,128,0.2); }
+.lbadge-create  { background: rgba(100,116,139,0.12); color: #94A3B8; border: 1px solid rgba(100,116,139,0.2); }
 .lbadge-delete  { background: rgba(248,113,113,0.12); color: #f87171; border: 1px solid rgba(248,113,113,0.2); }
 .lbadge-failed  { background: rgba(248,113,113,0.12); color: #f87171; border: 1px solid rgba(248,113,113,0.2); }
 .lbadge-login   { background: rgba(56,189,248,0.1);   color: #38bdf8; border: 1px solid rgba(56,189,248,0.2); }
-.lbadge-view    { background: rgba(255,255,255,0.05); color: rgba(255,255,255,0.35); border: 1px solid var(--border); }
-.lbadge-info    { background: rgba(255,255,255,0.04); color: rgba(255,255,255,0.25); border: 1px solid var(--border); }
+.lbadge-view    { background: var(--bg-elevated); color: var(--text-muted);  border: 1px solid var(--border); }
+.lbadge-info    { background: var(--bg-elevated); color: var(--text-muted);  border: 1px solid var(--border); }
 
 /* Chevron */
-.col-chevron { font-size: 20px; color: rgba(255,255,255,0.2); text-align: right; line-height: 1; display: inline-block; transition: transform 0.18s; }
-.col-chevron.open { transform: rotate(90deg); color: rgba(255,255,255,0.5); }
+.col-chevron { font-size: 20px; color: var(--text-muted); text-align: right; line-height: 1; display: inline-block; transition: transform 0.18s; }
+.col-chevron.open { transform: rotate(90deg); color: var(--text-secondary); }
 
 /* Diff panel */
 .log-diff { padding: 0 16px 16px 20px; }
@@ -393,9 +431,9 @@ onMounted(load)
   border-radius: 6px;
   padding: 7px 10px;
   gap: 12px;
-  background: rgba(255,255,255,0.02);
+  background: var(--bg-elevated);
 }
-.diff-row-changed { background: rgba(255,255,255,0.04); }
+.diff-row-changed { background: var(--bg-active); }
 
 .diff-field { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
 .diff-values { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12.5px; font-family: 'JetBrains Mono', monospace; }
@@ -411,3 +449,4 @@ onMounted(load)
 .expand-enter-active, .expand-leave-active { transition: opacity 0.15s; }
 .expand-enter-from, .expand-leave-to { opacity: 0; }
 </style>
+

@@ -6,78 +6,108 @@
     </div>
 
     <div class="page-body">
-      <div class="toolbar">
-        <input v-model="search" type="text" placeholder="Search name, license or reason…" @input="debounce" style="max-width:340px" />
-        <div class="filter-pills">
-          <button v-for="f in FILTERS" :key="f.key" class="pill" :class="{ active: filter === f.key }" @click="setFilter(f.key)">{{ f.label }}</button>
+
+      <!-- Search + Add -->
+      <div class="fl-controls">
+        <div class="fl-search-wrap">
+          <svg class="fl-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input class="fl-search" v-model="search" placeholder="Search name, license or reason…" @input="debounce" />
         </div>
-        <span class="item-count">{{ total.toLocaleString() }} records</span>
-        <button v-if="isAdmin" class="btn btn-primary btn-sm" style="margin-left:auto" @click="openAdd">+ Add Flag</button>
+        <button v-if="isAdmin" class="fl-add-btn" @click="openAdd">+ Add Flag</button>
       </div>
 
-      <div class="card" style="padding:0">
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th style="width:44px">ID</th>
-                <th>Player</th>
-                <th>Reason</th>
-                <th style="width:80px">Status</th>
-                <th style="width:90px">Admin Only</th>
-                <th style="width:150px">Flagged At</th>
-                <th>Added By</th>
-                <th style="width:90px"></th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-if="loading">
-                <td colspan="8" style="text-align:center;padding:32px;color:var(--text-muted)">
-                  <div class="loading" style="padding:0"><div class="spinner" />Loading…</div>
-                </td>
-              </tr>
-              <tr v-else-if="!records.length">
-                <td colspan="8" class="empty">No flagged players found</td>
-              </tr>
-              <tr v-else v-for="r in records" :key="r.id" class="data-row">
-                <td class="col-id">{{ r.id }}</td>
-                <td>
-                  <div v-if="r.player_name && r.player_name.trim() !== ' '" class="player-name">{{ r.player_name }}</div>
-                  <div class="license-text">{{ r.license }}</div>
-                </td>
-                <td>
-                  <div class="reason-main">{{ reasonMain(r.reason) }}</div>
-                  <div v-if="reasonSub(r.reason)" class="reason-sub">{{ reasonSub(r.reason) }}</div>
-                </td>
-                <td>
-                  <span :class="flaggedClass(r.flagged)">{{ flaggedLabel(r.flagged) }}</span>
-                </td>
-                <td>
-                  <span v-if="r.admin_only" class="admin-badge">Admin Only</span>
-                  <span v-else class="col-muted">—</span>
-                </td>
-                <td class="col-date">{{ formatDate(r.timestamp) }}</td>
-                <td>
-                  <div v-if="r.added_by_name && r.added_by_name.trim() !== ' '" class="player-name" style="font-size:12px">{{ r.added_by_name }}</div>
-                  <div class="license-text" style="font-size:10px">{{ r.added_by }}</div>
-                </td>
-                <td>
-                  <div style="display:flex;gap:4px">
-                    <button v-if="isAdmin" class="btn btn-ghost btn-sm" @click="openEdit(r)">Edit</button>
-                    <button v-if="isAdmin" class="btn-danger btn-sm" @click="confirmDelete(r)" title="Remove flag">×</button>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+      <!-- Filter chips -->
+      <div class="fl-chips">
+        <button class="fl-chip" :class="{ active: filter === 'all' }" @click="setFilter('all')">
+          All <span class="fl-chip-count">{{ total.toLocaleString() }}</span>
+        </button>
+        <button class="fl-chip fl-chip-red" :class="{ active: filter === 'active' }" @click="setFilter('active')">
+          <span class="fl-chip-dot fl-dot-red" /> Active
+        </button>
+        <button class="fl-chip fl-chip-purple" :class="{ active: filter === 'admin' }" @click="setFilter('admin')">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          Admin Only
+        </button>
       </div>
 
-      <div class="pagination">
-        <button :disabled="page <= 1" @click="page--; load()">← Prev</button>
-        <span class="page-info">Page {{ page }} of {{ totalPages }}</span>
-        <button :disabled="page >= totalPages" @click="page++; load()">Next →</button>
-      </div>
+      <!-- Table card -->
+      <div class="sec-card" style="padding:0">
+
+        <!-- Table -->
+        <div v-if="loading" class="loading"><div class="spinner" />Loading…</div>
+        <div v-else-if="!records.length" class="inv-empty">No flagged players found.</div>
+        <template v-else>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width:44px">ID</th>
+                  <th>Player</th>
+                  <th>Reason</th>
+                  <th style="width:80px">Status</th>
+                  <th style="width:90px">Admin Only</th>
+                  <th style="width:150px">Flagged At</th>
+                  <th>Added By</th>
+                  <th class="col-actions"></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="r in records" :key="r.id" class="data-row">
+                  <td class="col-id">{{ r.id }}</td>
+                  <td>
+                    <div v-if="r.player_name && r.player_name.trim() !== ' '" class="player-name">{{ r.player_name }}</div>
+                    <div class="license-text">{{ r.license }}</div>
+                  </td>
+                  <td>
+                    <div class="reason-main">{{ reasonMain(r.reason) }}</div>
+                    <div v-if="reasonSub(r.reason)" class="reason-sub">{{ reasonSub(r.reason) }}</div>
+                  </td>
+                  <td>
+                    <span :class="flaggedClass(r.flagged)">{{ flaggedLabel(r.flagged) }}</span>
+                  </td>
+                  <td>
+                    <span v-if="r.admin_only" class="admin-badge">Admin Only</span>
+                    <span v-else class="col-muted">—</span>
+                  </td>
+                  <td class="col-date">{{ formatDate(r.timestamp) }}</td>
+                  <td>
+                    <div v-if="r.added_by_name && r.added_by_name.trim() !== ' '" class="player-name" style="font-size:12px">{{ r.added_by_name }}</div>
+                    <div class="license-text" style="font-size:10px">{{ r.added_by }}</div>
+                  </td>
+                  <td>
+                    <div class="row-actions">
+                      <button v-if="isAdmin" class="row-action-btn" @click="openEdit(r)" title="Edit Flag">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                      </button>
+                      <button v-if="isAdmin" class="row-action-btn row-action-danger" @click="confirmDelete(r)" title="Remove Flag">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Pagination -->
+          <div class="inv-pagination">
+            <span class="inv-page-info">Showing {{ (page - 1) * limit + 1 }} to {{ Math.min(page * limit, total) }} of {{ total }} records</span>
+            <div class="inv-page-controls">
+              <button class="inv-page-btn" :disabled="page <= 1" @click="page--; load()">‹</button>
+              <button v-for="p in visiblePages" :key="p" class="inv-page-btn" :class="{ active: p === page }" @click="page = p; load()">{{ p }}</button>
+              <button class="inv-page-btn" :disabled="page >= totalPages" @click="page++; load()">›</button>
+            </div>
+            <div class="inv-perpage">
+              <select v-model.number="limit" class="inv-sort-select" style="font-size:11px;padding:4px 6px" @change="page=1; load()">
+                <option :value="25">25 / page</option>
+                <option :value="50">50 / page</option>
+                <option :value="100">100 / page</option>
+              </select>
+            </div>
+          </div>
+        </template>
+
+      </div><!-- /.sec-card -->
     </div>
 
     <!-- Edit Modal -->
@@ -158,15 +188,16 @@ import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from 'axios'
 import { useAuth } from '../context/useAuth.js'
+import { usePerms } from '../context/usePerms.js'
 
 const router = useRouter()
 const { user } = useAuth()
-const isAdmin = computed(() => user.value?.role === 'admin' || user.value?.role === 'management')
+const { canEdit: isAdmin } = usePerms()
 
 const records = ref([])
 const total = ref(0)
 const page = ref(1)
-const limit = 50
+const limit = ref(50)
 const loading = ref(true)
 const search = ref('')
 const filter = ref('all')
@@ -188,7 +219,15 @@ const FILTERS = [
   { key: 'admin',  label: 'Admin Only' },
 ]
 
-const totalPages = computed(() => Math.max(1, Math.ceil(total.value / limit)))
+const totalPages = computed(() => Math.max(1, Math.ceil(total.value / limit.value)))
+const visiblePages = computed(() => {
+  const tot = totalPages.value
+  const cur = page.value
+  if (tot <= 7) return Array.from({ length: tot }, (_, i) => i + 1)
+  const pages = new Set([1, tot, cur])
+  for (let i = cur - 1; i <= cur + 1; i++) if (i > 0 && i <= tot) pages.add(i)
+  return [...pages].sort((a, b) => a - b)
+})
 
 function flaggedLabel(v) {
   if (v === 2) return 'Soft Ban'
@@ -229,7 +268,7 @@ async function load() {
   loading.value = true
   try {
     const { data } = await axios.get('/api/flagged', {
-      params: { page: page.value, limit, search: search.value, filter: filter.value }
+      params: { page: page.value, limit: limit.value, search: search.value, filter: filter.value }
     })
     records.value = data.records || []
     total.value = data.total || 0
@@ -317,14 +356,48 @@ load()
 </script>
 
 <style scoped>
-.toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
-.filter-pills { display: flex; gap: 6px; }
-.pill { padding: 4px 12px; border-radius: 20px; border: 1px solid var(--border); background: transparent; color: var(--text-muted); font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s; }
-.pill:hover { color: var(--text-primary); border-color: var(--border-light); }
-.pill.active { background: var(--bg-elevated); color: var(--text-primary); border-color: var(--border-light); }
-.item-count { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+/* Controls row (Players-page style) */
+.fl-controls { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+.fl-search-wrap { position: relative; flex: 1; min-width: 220px; }
+.fl-search-icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
+.fl-search { width: 100%; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius); padding: 9px 13px 9px 34px; color: var(--text-primary); font-size: 13px; font-family: inherit; outline: none; transition: border-color 0.15s; box-sizing: border-box; }
+.fl-search:focus { border-color: var(--accent); }
+.fl-search::placeholder { color: var(--text-muted); }
+.fl-add-btn { padding: 9px 16px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--bg-elevated); color: var(--text-secondary); font-size: 13px; font-weight: 600; font-family: inherit; cursor: pointer; transition: all 0.15s; white-space: nowrap; }
+.fl-add-btn:hover { border-color: var(--border-light); color: var(--text-primary); }
 
-.data-row:hover { background: rgba(255,255,255,0.03); }
+/* Filter chips */
+.fl-chips { display: flex; align-items: center; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+.fl-chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: 500; border: 1px solid var(--border); background: transparent; color: var(--text-secondary); cursor: pointer; transition: all 0.15s; white-space: nowrap; }
+.fl-chip:hover { border-color: var(--border-light); color: var(--text-primary); background: rgba(255,255,255,0.05); }
+.fl-chip.active { background: rgba(255,255,255,0.09); color: var(--text-primary); border-color: rgba(255,255,255,0.16); font-weight: 600; }
+.fl-chip-count { font-size: 11px; font-weight: 700; opacity: 0.7; }
+.fl-chip-dot { width: 7px; height: 7px; border-radius: 50%; }
+.fl-dot-red { background: var(--red); }
+.fl-chip-red.active { background: rgba(248,113,113,0.1); border-color: rgba(248,113,113,0.3); color: var(--red); }
+.fl-chip-purple.active { background: rgba(139,92,246,0.1); border-color: rgba(139,92,246,0.3); color: #a78bfa; }
+
+/* Card + table */
+.sec-card { background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+.inv-empty { padding: 48px; text-align: center; color: var(--text-muted); font-size: 13px; }
+.col-actions { width: 80px; }
+.row-actions { display: flex; gap: 5px; align-items: center; }
+.row-action-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--border); background: var(--bg-elevated); color: var(--text-muted); cursor: pointer; transition: all 0.15s; }
+.row-action-btn:hover { background: rgba(255,255,255,0.06); color: var(--text-primary); border-color: rgba(255,255,255,0.12); }
+.row-action-danger:hover { background: var(--red-dim); color: var(--red); border-color: rgba(248,113,113,0.3); }
+
+/* Pagination */
+.inv-pagination { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--border); }
+.inv-page-info { font-size: 11px; color: var(--text-muted); }
+.inv-page-controls { display: flex; gap: 3px; margin-left: auto; }
+.inv-page-btn { background: transparent; border: 1px solid var(--border); color: var(--text-muted); border-radius: var(--radius); padding: 3px 8px; font-size: 12px; cursor: pointer; transition: all 0.15s; }
+.inv-page-btn:hover:not(:disabled) { background: var(--bg-hover); color: var(--text-primary); }
+.inv-page-btn.active { background: var(--bg-active); color: var(--text-primary); border-color: var(--border-strong); }
+.inv-page-btn:disabled { opacity: 0.3; cursor: default; }
+.inv-perpage { margin-left: 8px; }
+.inv-sort-select { background: var(--bg-elevated); border: 1px solid var(--border); color: var(--text-secondary); border-radius: var(--radius); outline: none; cursor: pointer; }
+
+.data-row:hover { background: var(--bg-hover); }
 
 .col-id { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text-muted); text-align: center; }
 .col-date { font-size: 12px; color: var(--text-muted); }
@@ -341,9 +414,6 @@ load()
 .status-inactive { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 10px; background: var(--bg-elevated); color: var(--text-muted); border: 1px solid var(--border); }
 .admin-badge { display: inline-block; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: rgba(139,92,246,0.12); color: #a78bfa; border: 1px solid rgba(139,92,246,0.25); }
 
-.btn-danger { background: var(--red-dim); color: var(--red); border: 1px solid rgba(248,113,113,0.25); border-radius: var(--radius); padding: 4px 9px; font-size: 13px; font-weight: 700; cursor: pointer; line-height: 1; transition: all 0.15s; }
-.btn-danger:hover { background: var(--red); color: #fff; }
-
 .modal-title-row { display: flex; align-items: baseline; gap: 10px; margin-bottom: 16px; }
 .modal-title-row h3 { margin: 0; }
 .record-id { font-size: 12px; font-family: 'JetBrains Mono', monospace; color: var(--text-muted); background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 6px; padding: 2px 8px; }
@@ -357,8 +427,9 @@ load()
 .error-msg { color: var(--red); font-size: 12px; margin-top: 8px; padding: 8px 12px; background: var(--red-dim); border-radius: var(--radius); border: 1px solid rgba(248,113,113,0.2); }
 
 .toast { position: fixed; bottom: 24px; right: 24px; z-index: 2000; padding: 12px 20px; border-radius: var(--radius); font-size: 13px; font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,0.5); pointer-events: none; }
-.toast-success { background: var(--bg-elevated); border: 1px solid var(--green); color: var(--green); }
+.toast-success { background: var(--bg-elevated); border: 1px solid var(--border-strong); color: var(--text-primary); }
 .toast-error   { background: var(--bg-elevated); border: 1px solid var(--red);   color: var(--red); }
 .toast-enter-active, .toast-leave-active { transition: all 0.2s; }
 .toast-enter-from, .toast-leave-to { opacity: 0; transform: translateY(8px); }
 </style>
+

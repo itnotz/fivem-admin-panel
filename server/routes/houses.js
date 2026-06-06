@@ -28,9 +28,9 @@ function parseRows(allRows) {
   });
 }
 
-// GET /api/houses?search=&page=1&limit=50
+// GET /api/houses?search=&page=1&limit=50&filter=all|for_sale|locked
 router.get('/', authMiddleware, async (req, res) => {
-  const { search = '', page = 1, limit = 50 } = req.query;
+  const { search = '', page = 1, limit = 50, filter = 'all' } = req.query;
   const s = search.toLowerCase().trim();
 
   try {
@@ -40,7 +40,7 @@ router.get('/', authMiddleware, async (req, res) => {
 
     const parsed = parseRows(allRows);
 
-    const filtered = s
+    const searched = s
       ? parsed.filter(r =>
           (r.houseId           || '').toLowerCase().includes(s) ||
           (r.player_name       || '').toLowerCase().includes(s) ||
@@ -49,11 +49,22 @@ router.get('/', authMiddleware, async (req, res) => {
         )
       : parsed;
 
+    const forSaleCount = searched.filter(r => r.for_sale === 1).length;
+    const lockedCount  = searched.filter(r => r.locked   === 1).length;
+
+    const filtered = filter === 'for_sale' ? searched.filter(r => r.for_sale === 1)
+      : filter === 'locked'   ? searched.filter(r => r.locked   === 1)
+      : searched;
+
     const total = filtered.length;
     const off   = (parseInt(page) - 1) * parseInt(limit);
     const rows  = filtered.slice(off, off + parseInt(limit));
 
-    res.json({ houses: rows, total, table: 'housing_v3', ownerCol: 'player_name', page: parseInt(page), limit: parseInt(limit) });
+    res.json({
+      houses: rows, total, table: 'housing_v3', ownerCol: 'player_name',
+      page: parseInt(page), limit: parseInt(limit),
+      allCount: searched.length, forSaleCount, lockedCount,
+    });
   } catch (err) {
     console.error('[houses] GET error:', err.message);
     res.status(500).json({ error: err.message });

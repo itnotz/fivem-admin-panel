@@ -6,65 +6,113 @@
     </div>
 
     <div class="page-body">
-      <div class="search-bar" style="margin-bottom:16px">
-        <input v-model="search" type="text" placeholder="Search plate, player or owner ID…" @input="debounce" style="max-width:380px" />
-        <span style="font-size:12px;color:var(--text-muted)">{{ total.toLocaleString() }} vehicles</span>
-        <button v-if="isAdmin" class="btn btn-primary btn-sm" style="margin-left:auto" @click="openAdd">+ Add Vehicle</button>
-      </div>
 
-      <div class="card" style="padding:0">
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Plate</th>
-                <th>Model</th>
-                <th>Player</th>
-                <th>Type</th>
-                <th>Status</th>
-                <th>Mileage</th>
-                <th v-if="isAdmin"></th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-if="loading"><td :colspan="isAdmin ? 7 : 6" style="text-align:center;padding:32px;color:var(--text-muted)"><div class="loading" style="padding:0"><div class="spinner"/>Loading…</div></td></tr>
-              <tr v-else-if="!vehicles.length"><td :colspan="isAdmin ? 7 : 6" class="empty">No vehicles found</td></tr>
-              <tr v-else v-for="v in vehicles" :key="v.plate">
-                <td class="plate-cell">{{ v.plate }}</td>
-                <td>
-                  <div style="font-weight:600">{{ v.model ? v.model.toUpperCase() : '—' }}</div>
-                  <div v-if="v.nickname" style="font-size:11px;color:var(--text-muted)">{{ v.nickname }}</div>
-                </td>
-                <td>
-                  <span v-if="v.player_name" class="player-link" @click="goPlayer(v.identifier)">{{ v.player_name }}</span>
-                  <span v-else class="identifier" style="font-size:11px">{{ v.owner }}</span>
-                </td>
-                <td><span class="badge badge-gray">{{ v.type || 'car' }}</span></td>
-                <td>
-                  <span v-if="v.impound" class="badge badge-red">Impounded</span>
-                  <span v-else-if="v.stolen" class="badge badge-yellow">Stolen</span>
-                  <span v-else-if="v.stored || v.in_garage" class="badge badge-green">Stored</span>
-                  <span v-else class="badge badge-yellow">Out</span>
-                </td>
-                <td style="color:var(--text-muted);font-size:12.5px">{{ v.mileage ? Number(v.mileage).toFixed(1) + ' km' : '—' }}</td>
-                <td v-if="isAdmin">
-                  <div style="display:flex;gap:6px">
-                    <button class="btn btn-ghost btn-sm" @click="openInv(v)">Inventory</button>
-                    <button class="btn btn-ghost btn-sm" @click="openEdit(v)">Edit</button>
-                    <button class="btn-danger btn-sm" @click="confirmDelete(v)">Delete</button>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+      <!-- Search + Add -->
+      <div class="veh-controls">
+        <div class="veh-search-wrap">
+          <svg class="veh-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input class="veh-search" v-model="search" placeholder="Search plate, player or owner ID…" @input="debounce" />
         </div>
+        <button v-if="isAdmin" class="veh-add-btn" @click="openAdd">+ Add Vehicle</button>
       </div>
 
-      <div class="pagination">
-        <button :disabled="page <= 1" @click="page--; load()">← Prev</button>
-        <span class="page-info">Page {{ page }} of {{ totalPages }}</span>
-        <button :disabled="page >= totalPages" @click="page++; load()">Next →</button>
+      <!-- Filter chips -->
+      <div class="veh-chips">
+        <button class="veh-chip" :class="{ active: statusFilter === 'all' }" @click="setStatus('all')">
+          All <span class="veh-chip-count">{{ total.toLocaleString() }}</span>
+        </button>
+        <button class="veh-chip veh-chip-green" :class="{ active: statusFilter === 'stored' }" @click="setStatus('stored')">
+          <span class="veh-chip-dot veh-dot-green" /> Stored
+        </button>
+        <button class="veh-chip veh-chip-gray" :class="{ active: statusFilter === 'out' }" @click="setStatus('out')">
+          <span class="veh-chip-dot veh-dot-gray" /> Out
+        </button>
+        <button class="veh-chip veh-chip-red" :class="{ active: statusFilter === 'impounded' }" @click="setStatus('impounded')">
+          <span class="veh-chip-dot veh-dot-red" /> Impounded
+        </button>
+        <button class="veh-chip veh-chip-yellow" :class="{ active: statusFilter === 'stolen' }" @click="setStatus('stolen')">
+          <span class="veh-chip-dot veh-dot-yellow" /> Stolen
+        </button>
       </div>
+
+      <!-- Table card -->
+      <div class="sec-card" style="padding:0">
+
+        <!-- Table -->
+        <div v-if="loading" class="loading"><div class="spinner"/>Loading…</div>
+        <div v-else-if="!vehicles.length" class="inv-empty">No vehicles found.</div>
+        <template v-else>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th class="col-plate">PLATE</th>
+                  <th>MODEL</th>
+                  <th>PLAYER</th>
+                  <th class="col-type">TYPE</th>
+                  <th class="col-status">STATUS</th>
+                  <th class="col-mileage">MILEAGE</th>
+                  <th v-if="isAdmin" class="col-actions"></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="v in vehicles" :key="v.plate" class="inv-row">
+                  <td>
+                    <div class="plate-badge"><span class="plate-num">{{ v.plate }}</span></div>
+                  </td>
+                  <td>
+                    <div class="veh-model">{{ v.model ? v.model.replace(/_/g,' ').toUpperCase() : '—' }}</div>
+                    <div v-if="v.nickname" class="veh-nickname">{{ v.nickname }}</div>
+                  </td>
+                  <td class="col-player">
+                    <span v-if="v.player_name" class="player-link" @click="goPlayer(v.identifier)">{{ v.player_name }}</span>
+                    <span v-else class="owner-id" :title="v.owner">{{ v.owner }}</span>
+                  </td>
+                  <td><span class="badge badge-gray" style="font-size:10px;text-transform:capitalize">{{ v.type || 'car' }}</span></td>
+                  <td>
+                    <span v-if="v.impound"                    class="badge badge-red">Impounded</span>
+                    <span v-else-if="v.stolen"                class="badge badge-yellow">Stolen</span>
+                    <span v-else-if="v.stored || v.in_garage" class="badge badge-gray">Stored</span>
+                    <span v-else                              class="badge badge-gray">Out</span>
+                  </td>
+                  <td class="veh-mileage">{{ v.mileage ? Number(v.mileage).toFixed(1) + ' km' : '—' }}</td>
+                  <td v-if="isAdmin">
+                    <div class="row-actions">
+                      <button class="row-action-btn" @click="openInv(v)" title="View Inventory">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+                      </button>
+                      <button class="row-action-btn" @click="openEdit(v)" title="Edit Vehicle">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                      </button>
+                      <button class="row-action-btn row-action-danger" @click="confirmDelete(v)" title="Delete Vehicle">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Pagination -->
+          <div class="inv-pagination">
+            <span class="inv-page-info">Showing {{ (page - 1) * limit + 1 }} to {{ Math.min(page * limit, total) }} of {{ total }} vehicles</span>
+            <div class="inv-page-controls">
+              <button class="inv-page-btn" :disabled="page <= 1" @click="page--; load()">‹</button>
+              <button v-for="p in visiblePages" :key="p" class="inv-page-btn" :class="{ active: p === page }" @click="page = p; load()">{{ p }}</button>
+              <button class="inv-page-btn" :disabled="page >= totalPages" @click="page++; load()">›</button>
+            </div>
+            <div class="inv-perpage">
+              <select v-model.number="limit" class="inv-sort-select" style="font-size:11px;padding:4px 6px" @change="page=1; load()">
+                <option :value="25">25 / page</option>
+                <option :value="50">50 / page</option>
+                <option :value="100">100 / page</option>
+              </select>
+            </div>
+          </div>
+        </template>
+
+      </div><!-- /.sec-card -->
     </div>
 
     <!-- Inventory Modal -->
@@ -246,6 +294,10 @@
           <input type="text" v-model="editV.newPlate" style="text-transform:uppercase" />
         </div>
         <div class="form-group">
+          <label>Owner Identifier</label>
+          <input type="text" v-model="editV.owner" placeholder="char1:abc123…" style="font-family:'JetBrains Mono',monospace;font-size:12px" />
+        </div>
+        <div class="form-group">
           <label>Type</label>
           <select v-model="editV.type">
             <option value="car">Car</option>
@@ -348,20 +400,31 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import axios from 'axios'
 import { useAuth } from '../context/useAuth.js'
+import { usePerms } from '../context/usePerms.js'
 
 const router = useRouter()
+const route  = useRoute()
 const { user } = useAuth()
-const isAdmin = computed(() => user.value?.role === 'admin' || user.value?.role === 'management')
+const { canEdit: isAdmin } = usePerms()
 
 const vehicles = ref([])
 const total = ref(0)
 const page = ref(1)
-const limit = 50
+const limit = ref(50)
 const loading = ref(true)
 const search = ref('')
+const statusFilter = ref('all')
+const statusFilters = [
+  { key: 'all',       label: 'All' },
+  { key: 'stored',    label: 'Stored' },
+  { key: 'out',       label: 'Out' },
+  { key: 'impounded', label: 'Impounded' },
+  { key: 'stolen',    label: 'Stolen' },
+]
+function setStatus(key) { statusFilter.value = key; page.value = 1; load() }
 const modal = ref(false)
 const saving = ref(false)
 const saveError = ref('')
@@ -389,7 +452,14 @@ const addingInv = ref(false)
 const removeInvTarget = ref(null)
 const removingInv = ref(false)
 
-const totalPages = computed(() => Math.max(1, Math.ceil(total.value / limit)))
+const totalPages = computed(() => Math.max(1, Math.ceil(total.value / limit.value)))
+const visiblePages = computed(() => {
+  const t = totalPages.value
+  if (t <= 7) return Array.from({ length: t }, (_, i) => i + 1)
+  const p = page.value
+  const pages = new Set([1, t, p, p - 1, p + 1].filter(n => n >= 1 && n <= t))
+  return [...pages].sort((a, b) => a - b)
+})
 
 const filteredInvItems = computed(() => {
   const items = invData.value[invTab.value] || []
@@ -406,7 +476,7 @@ function debounce() {
 async function load() {
   loading.value = true
   try {
-    const { data } = await axios.get('/api/vehicles', { params: { page: page.value, limit, search: search.value } })
+    const { data } = await axios.get('/api/vehicles', { params: { page: page.value, limit: limit.value, search: search.value, status: statusFilter.value } })
     vehicles.value = data.vehicles
     total.value = data.total
   } catch {}
@@ -418,7 +488,7 @@ function goPlayer(identifier) {
 }
 
 function openEdit(v) {
-  editV.value = { _oldPlate: v.plate, newPlate: v.plate, type: v.type || 'car', stored: v.stored ? 1 : 0, impound: v.impound ? 1 : 0, nickname: v.nickname || '' }
+  editV.value = { _oldPlate: v.plate, newPlate: v.plate, type: v.type || 'car', stored: v.stored ? 1 : 0, impound: v.impound ? 1 : 0, nickname: v.nickname || '', owner: v.owner || '' }
   saveError.value = ''
   modal.value = true
 }
@@ -438,7 +508,8 @@ async function save() {
     const idx = vehicles.value.findIndex(v => v.plate === editV.value._oldPlate)
     if (idx !== -1) Object.assign(vehicles.value[idx], {
       plate: finalPlate, type: editV.value.type,
-      stored: editV.value.stored, impound: editV.value.impound, nickname: editV.value.nickname
+      stored: editV.value.stored, impound: editV.value.impound, nickname: editV.value.nickname,
+      owner: data.owner || editV.value.owner,
     })
     modal.value = false
     showToast('Vehicle updated')
@@ -589,16 +660,85 @@ function extraMeta(item) {
   return Object.fromEntries(Object.entries(item.metadata).filter(([k]) => !KNOWN_META.includes(k)))
 }
 
-onMounted(load)
+onMounted(() => {
+  if (route.query.search) search.value = String(route.query.search)
+  load()
+})
 </script>
 
 <style scoped>
-.plate-cell { color: var(--yellow); font-weight: 700; font-family: 'JetBrains Mono', monospace; }
-.btn-danger { background: var(--red-dim); color: var(--red); border: 1px solid rgba(248,113,113,0.25); border-radius: var(--radius); padding: 5px 11px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s; }
-.btn-danger:hover { background: var(--red); color: #fff; }
-.error-msg { color: var(--red); font-size: 12px; margin-top: 8px; padding: 8px 12px; background: var(--red-dim); border-radius: var(--radius); border: 1px solid rgba(248,113,113,0.2); }
+.sec-card { background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+
+/* ── Controls row ── */
+.veh-controls { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+.veh-search-wrap { position: relative; flex: 1; min-width: 220px; }
+.veh-search-icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
+.veh-search { width: 100%; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius); padding: 9px 13px 9px 34px; color: var(--text-primary); font-size: 13px; font-family: inherit; outline: none; transition: border-color 0.15s; box-sizing: border-box; }
+.veh-search:focus { border-color: var(--accent); }
+.veh-search::placeholder { color: var(--text-muted); }
+.veh-add-btn { padding: 9px 16px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--bg-elevated); color: var(--text-secondary); font-size: 13px; font-weight: 600; font-family: inherit; cursor: pointer; transition: all 0.15s; white-space: nowrap; }
+.veh-add-btn:hover { border-color: var(--border-light); color: var(--text-primary); }
+
+/* ── Filter chips ── */
+.veh-chips { display: flex; align-items: center; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+.veh-chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: 500; border: 1px solid var(--border); background: transparent; color: var(--text-secondary); cursor: pointer; transition: all 0.15s; white-space: nowrap; }
+.veh-chip:hover { border-color: var(--border-light); color: var(--text-primary); background: rgba(255,255,255,0.05); }
+.veh-chip.active { background: rgba(255,255,255,0.09); color: var(--text-primary); border-color: rgba(255,255,255,0.16); font-weight: 600; }
+.veh-chip-count { font-size: 11px; font-weight: 700; opacity: 0.7; }
+.veh-chip-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.veh-dot-green  { background: var(--green); }
+.veh-dot-gray   { background: var(--text-muted); }
+.veh-dot-red    { background: var(--red); }
+.veh-dot-yellow { background: var(--yellow); }
+.veh-chip-green.active  { background: rgba(255,255,255,0.09); border-color: rgba(255,255,255,0.16); color: var(--text-primary); }
+.veh-chip-gray.active   { background: rgba(255,255,255,0.08); border-color: var(--border-light);   color: var(--text-primary); }
+.veh-chip-red.active    { background: rgba(248,113,113,0.1);  border-color: rgba(248,113,113,0.3); color: var(--red); }
+.veh-chip-yellow.active { background: rgba(251,191,36,0.1);   border-color: rgba(251,191,36,0.3);  color: var(--yellow); }
+
+.inv-empty { padding: 48px; text-align: center; color: var(--text-muted); font-size: 13px; }
+
+/* ── Table ── */
+.col-plate   { width: 120px; }
+.col-player  { max-width: 260px; }
+.col-type    { width: 70px; }
+.col-status  { width: 110px; }
+.col-mileage { width: 90px; }
+.col-actions { width: 110px; }
+.inv-row { transition: background 0.1s; }
+.inv-row:hover { background: var(--bg-hover); }
+
+/* ── Plate badge ── */
+.plate-badge { display: inline-flex; align-items: center; background: rgba(15,23,42,0.8); border: 1px solid rgba(251,191,36,0.35); border-radius: 4px; padding: 3px 8px; }
+.plate-num { color: var(--yellow); font-weight: 700; font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 0.05em; }
+
+/* ── Vehicle cells ── */
+.veh-model { font-weight: 600; font-size: 13px; color: var(--text-primary); }
+.veh-nickname { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+.veh-mileage { color: var(--text-muted); font-size: 12.5px; }
+.owner-id { font-size: 11px; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: middle; }
 .player-link { color: var(--text-primary); font-weight: 600; cursor: pointer; font-size: 13px; }
 .player-link:hover { text-decoration: underline; }
+
+/* ── Action buttons ── */
+.row-actions { display: flex; gap: 5px; align-items: center; }
+.row-action-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--border); background: var(--bg-elevated); color: var(--text-muted); cursor: pointer; transition: all 0.15s; }
+.row-action-btn:hover { background: rgba(255,255,255,0.06); color: var(--text-primary); border-color: rgba(255,255,255,0.12); }
+.row-action-danger:hover { background: var(--red-dim); color: var(--red); border-color: rgba(248,113,113,0.3); }
+
+/* ── Pagination ── */
+.inv-pagination { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--border); }
+.inv-page-info { font-size: 11px; color: var(--text-muted); }
+.inv-page-controls { display: flex; gap: 3px; margin-left: auto; }
+.inv-page-btn { background: transparent; border: 1px solid var(--border); color: var(--text-muted); border-radius: var(--radius); padding: 3px 8px; font-size: 12px; cursor: pointer; transition: all 0.15s; }
+.inv-page-btn:hover:not(:disabled) { background: var(--bg-hover); color: var(--text-primary); }
+.inv-page-btn.active { background: var(--bg-active); color: var(--text-primary); border-color: var(--border-strong); }
+.inv-page-btn:disabled { opacity: 0.3; cursor: default; }
+.inv-sort-select { background: var(--bg-elevated); border: 1px solid var(--border); color: var(--text-secondary); border-radius: var(--radius); outline: none; cursor: pointer; }
+
+/* ── Misc ── */
+.error-msg { color: var(--red); font-size: 12px; margin-top: 8px; padding: 8px 12px; background: var(--red-dim); border-radius: var(--radius); border: 1px solid rgba(248,113,113,0.2); }
+.btn-danger { background: var(--red-dim); color: var(--red); border: 1px solid rgba(248,113,113,0.25); border-radius: var(--radius); padding: 5px 11px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s; }
+.btn-danger:hover { background: var(--red); color: #fff; }
 
 /* Inventory modal */
 .modal-wide { max-width: 680px; width: 100%; }
@@ -606,14 +746,14 @@ onMounted(load)
 .inv-tabs { display: flex; gap: 0; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
 .inv-tab { padding: 8px 18px; font-size: 13px; font-weight: 600; color: var(--text-muted); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: all 0.15s; }
 .inv-tab:hover { color: var(--text-primary); }
-.inv-tab.active { color: var(--text-primary); border-bottom-color: rgba(255,255,255,0.4); }
+.inv-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
 .inv-tab-count { display: inline-block; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 10px; padding: 1px 7px; font-size: 11px; font-weight: 700; margin-left: 6px; }
 
 .inv-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 
 .inv-row { cursor: pointer; transition: background 0.1s; }
-.inv-row:hover { background: rgba(255,255,255,0.04); }
-.inv-row.inv-expanded { background: rgba(255,255,255,0.05); }
+.inv-row:hover { background: var(--bg-hover); }
+.inv-row.inv-expanded { background: var(--bg-active); }
 .inv-slot { color: var(--text-muted); font-size: 11px; font-family: 'JetBrains Mono', monospace; text-align: center; }
 .inv-item-name { font-size: 13px; font-weight: 600; color: var(--text-primary); }
 .inv-item-raw { font-size: 10.5px; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; margin-top: 1px; }
@@ -629,9 +769,9 @@ onMounted(load)
 .tag-ammo    { background: rgba(251,191,36,0.12);  color: #fbbf24; border-color: rgba(251,191,36,0.25); }
 .tag-serial  { background: var(--bg-elevated);      color: var(--text-muted); border-color: var(--border); font-family: 'JetBrains Mono', monospace; font-size: 10px; }
 .tag-comp    { background: rgba(99,102,241,0.12);   color: #818cf8; border-color: rgba(99,102,241,0.25); }
-.tag-quality { background: rgba(34,197,94,0.1);     color: var(--green); border-color: rgba(34,197,94,0.2); }
+.tag-quality { background: rgba(255,255,255,0.07); color: var(--text-secondary); border-color: rgba(255,255,255,0.12); }
 .tag-meta    { background: var(--bg-elevated);      color: var(--text-muted); border-color: var(--border); }
-.dur-good    { background: rgba(34,197,94,0.1);     color: var(--green); border-color: rgba(34,197,94,0.2) !important; }
+.dur-good    { background: rgba(255,255,255,0.07); color: var(--text-secondary); border-color: rgba(255,255,255,0.12) !important; }
 .dur-mid     { background: rgba(251,191,36,0.12);   color: var(--yellow); border-color: rgba(251,191,36,0.2) !important; }
 .dur-bad     { background: rgba(248,113,113,0.1);   color: var(--red); border-color: rgba(248,113,113,0.2) !important; }
 
@@ -647,7 +787,7 @@ onMounted(load)
 
 .dur-bar { height: 4px; background: var(--border); border-radius: 2px; width: 100px; overflow: hidden; margin-bottom: 3px; }
 .dur-fill { height: 100%; border-radius: 2px; }
-.dur-fill.dur-good { background: var(--green); }
+.dur-fill.dur-good { background: #475569; }
 .dur-fill.dur-mid  { background: var(--yellow); }
 .dur-fill.dur-bad  { background: var(--red); }
 .dur-pct { font-size: 11px; font-weight: 600; }
@@ -657,8 +797,9 @@ onMounted(load)
   padding: 12px 20px; border-radius: var(--radius); font-size: 13px; font-weight: 600;
   box-shadow: 0 8px 24px rgba(0,0,0,0.5); pointer-events: none;
 }
-.toast-success { background: var(--bg-elevated); border: 1px solid var(--green); color: var(--green); }
+.toast-success { background: var(--bg-elevated); border: 1px solid var(--border-strong); color: var(--text-primary); }
 .toast-error   { background: var(--bg-elevated); border: 1px solid var(--red);   color: var(--red); }
 .toast-enter-active, .toast-leave-active { transition: all 0.2s; }
 .toast-enter-from, .toast-leave-to { opacity: 0; transform: translateY(8px); }
 </style>
+

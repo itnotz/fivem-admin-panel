@@ -36,10 +36,37 @@
               <span v-if="activeFlags.length" class="flag-emoji" :title="activeFlags.length === 1 ? activeFlags[0].reason : activeFlags.length + ' active flags'">🚩</span>
             </div>
             <div class="profile-id">{{ player.identifier }}</div>
-            <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
-              <span v-if="player.id" class="badge badge-gray" style="font-family:'JetBrains Mono',monospace">#{{ player.id }}</span>
-              <span class="badge badge-gray">{{ jobLabel }}{{ gradeLabel ? ' · ' + gradeLabel : '' }}</span>
-              <span :class="'badge ' + (player.group_name === 'admin' || player.group_name === 'superadmin' ? 'badge-red' : 'badge-gray')">{{ player.group_name || 'user' }}</span>
+            <div class="profile-meta-row">
+              <span v-if="player.id" class="profile-meta-item">
+                #{{ player.id }}
+              </span>
+              <span class="profile-meta-sep" v-if="player.id">·</span>
+              <span class="profile-meta-item">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+                {{ jobLabel }}{{ gradeLabel ? ' · ' + gradeLabel : '' }}
+              </span>
+              <span class="profile-meta-sep">·</span>
+              <span class="profile-meta-item profile-address">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                <template v-if="editingAddress">
+                  <input v-model="addressDraft" class="address-input" @keydown.enter="saveAddress" @keydown.esc="editingAddress=false" autofocus />
+                  <button class="address-btn address-save" @click="saveAddress">Save</button>
+                  <button class="address-btn address-cancel" @click="editingAddress=false">Cancel</button>
+                </template>
+                <template v-else>
+                  <span class="address-text">{{ player.address || 'No address set' }}</span>
+                  <button v-if="isAdmin" class="address-edit-btn" @click="startEditAddress" title="Edit address">
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                  </button>
+                </template>
+              </span>
+              <span class="profile-meta-sep">·</span>
+              <span class="profile-meta-item" :class="{ 'profile-meta-admin': player.group_name === 'admin' || player.group_name === 'superadmin' || player.group_name === 'management' }">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                {{ player.group_name || 'user' }}
+              </span>
+            </div>
+            <div v-if="player.resit || player.is_dead || player.disabled" style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">
               <span v-if="player.resit" class="badge badge-yellow">⚠ Pending Resit</span>
               <span v-if="player.is_dead" class="badge badge-red">☠ Dead</span>
               <span v-if="player.disabled" class="badge badge-yellow">Disabled</span>
@@ -158,7 +185,15 @@
                   <template v-if="!editing.character">
                     <div class="econ-row">
                       <span class="econ-label">{{ playerPhones.length > 1 ? 'Phone(s)' : 'Phone' }}</span>
-                      <span class="econ-val econ-plain">{{ playerPhones.length ? playerPhones.join(', ') : (player.phone_number || '—') }}</span>
+                      <span class="econ-val" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+                        <template v-if="playerPhones.length">
+                          <span v-for="(phone, i) in playerPhones" :key="phone" style="display:inline-flex;align-items:center;gap:4px">
+                            <DatabaseLink :value="phone" to="/phones" :params="{ search: phone }" :copyable="true" />
+                            <span v-if="i < playerPhones.length - 1" style="color:var(--text-muted)">·</span>
+                          </span>
+                        </template>
+                        <DatabaseLink v-else :value="player.phone_number" to="/phones" :params="{ search: player.phone_number }" :copyable="true" />
+                      </span>
                     </div>
                   </template>
                   <div v-if="editing.character" class="econ-row">
@@ -167,7 +202,9 @@
                   </div>
                   <div class="econ-row">
                     <span class="econ-label">Last Property</span>
-                    <span v-if="!editing.character" class="econ-val econ-plain">{{ player.last_property || '—' }}</span>
+                    <span v-if="!editing.character" class="econ-val">
+                      <DatabaseLink :value="player.last_property" to="/housing" :params="{ search: player.last_property }" />
+                    </span>
                     <input v-else type="text" v-model="editChar.last_property" class="field-input econ-input" />
                   </div>
                   <template v-if="repData.length">
@@ -179,7 +216,7 @@
                   <div class="econ-divider"/>
                   <div class="econ-row econ-meta">
                     <span class="econ-label">Created</span>
-                    <span class="econ-val econ-date">{{ player.created_at ? new Date(player.created_at).toLocaleDateString() : '—' }}</span>
+                    <span class="econ-val econ-date">{{ player.created_at ? new Date(player.created_at).toLocaleString() : '—' }}</span>
                   </div>
                   <div class="econ-row econ-meta">
                     <span class="econ-label">Last Seen</span>
@@ -248,7 +285,9 @@
                 <div style="padding:0">
                   <div class="econ-row">
                     <span class="econ-label">Job</span>
-                    <span v-if="!editing.job" class="econ-val econ-plain">{{ player.job || 'unemployed' }}</span>
+                    <span v-if="!editing.job" class="econ-val">
+                      <DatabaseLink :value="player.job || 'unemployed'" to="/players" :params="{ search: player.job || '' }" />
+                    </span>
                     <select v-else v-model="editJob" @change="loadGrades" class="field-input econ-input">
                       <option v-for="j in jobs" :key="j.name" :value="j.name">{{ j.label }} ({{ j.name }})</option>
                     </select>
@@ -288,7 +327,10 @@
                   <div v-if="!summary?.playerIdentifiers?.length && summaryLoading" style="padding:10px 16px;color:var(--text-muted);font-size:12px">Loading…</div>
                   <div v-for="ident in (summary?.playerIdentifiers || [])" :key="ident" class="id-row">
                     <span class="id-label">{{ identifierLabel(ident)[0] }}</span>
-                    <span class="id-val" :title="identifierLabel(ident)[1]">{{ identifierLabel(ident)[1] }}</span>
+                    <span class="id-val" :title="ident">{{ identifierLabel(ident)[1] }}</span>
+                    <button v-if="!ident.startsWith('ip:')" class="id-copy-btn" @click="router.push({ path: '/players', query: { search: ident.split(':').slice(1).join(':') } })" title="Search players by this identifier">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    </button>
                     <button class="id-copy-btn" @click="copyToClipboard(identifierLabel(ident)[1])" title="Copy">
                       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
                     </button>
@@ -319,127 +361,11 @@
 
           </div>
 
-          <!-- Below grid: Recent Changes / Audit Timeline | Transaction History -->
-          <div class="general-bottom-grid">
-
-            <!-- Recent Changes / Audit Timeline -->
-            <div class="sec-card">
-              <div class="sec-header">
-                <span class="sec-title">Recent Changes / Audit Timeline</span>
-                <button class="btn btn-ghost btn-sm" @click="tab='auditlog'">View Full Log</button>
-              </div>
-              <div style="padding:0">
-                <div v-if="!summary?.recentChanges?.length" style="padding:14px 16px;color:var(--text-muted);font-size:13px">No recent changes recorded</div>
-                <div v-else>
-                  <div v-for="(rc, i) in summary.recentChanges" :key="i" class="rct-row">
-                    <span class="rct-dot" :class="rcDotClass(rc)"/>
-                    <span class="rct-date">{{ formatRcDate(rc.created_at) }}</span>
-                    <span class="rct-action">{{ formatRcAction(rc) }}</span>
-                    <span class="rct-by">by {{ rc.performer_name || rc.performed_by || 'system' }}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Transaction History -->
-            <div class="sec-card">
-              <div class="sec-header">
-                <div>
-                  <span class="sec-title">Transaction History</span>
-                  <span style="font-size:11px;color:var(--text-muted);font-weight:400;margin-left:6px">(Latest 100)</span>
-                </div>
-                <button class="btn btn-ghost btn-sm" @click="tab='transactions'">View All Transactions</button>
-              </div>
-              <div style="padding:0">
-                <div v-if="transactionsLoading" style="padding:14px 16px;color:var(--text-muted);font-size:13px">Loading…</div>
-                <div v-else-if="!transactions.length" style="padding:14px 16px;color:var(--text-muted);font-size:13px">No transaction history</div>
-                <div v-else class="table-wrap tx-table-wrap">
-                  <table>
-                    <tbody>
-                      <tr v-for="tx in transactions.slice(0, 10)" :key="tx.id" class="tx-row">
-                        <td class="tx-type">{{ formatTxType(tx) }}</td>
-                        <td class="tx-desc">{{ txDescription(tx) }}</td>
-                        <td class="tx-amount" :class="Number(tx.amount) >= 0 ? 'tx-pos' : 'tx-neg'">
-                          {{ Number(tx.amount) >= 0 ? '+' : '-' }}${{ Number(Math.abs(tx.amount||0)).toLocaleString() }}
-                        </td>
-                        <td><span :class="txStatusClass(tx.status)">{{ txStatusLabel(tx.status) }}</span></td>
-                        <td>
-                          <div class="tx-date-wrap">
-                            <span class="tx-date-abs">{{ formatRcDate(tx.created_at) }}</span>
-                            <span class="tx-date-rel">{{ relativeTime(tx.created_at) }}</span>
-                          </div>
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Login & IP Overview -->
-          <div class="sec-card" style="margin-top:14px">
-            <div class="sec-header"><span class="sec-title">Login & IP Overview</span></div>
-            <div class="ip-ov-grid">
-              <div class="ip-ov-cell">
-                <span class="ip-ov-label">First Seen</span>
-                <span class="ip-ov-val">{{ summary?.first_seen ? formatRcDate(summary.first_seen) : '—' }}</span>
-              </div>
-              <div class="ip-ov-cell ip-ov-right">
-                <span class="ip-ov-label">Current IP</span>
-                <span class="ip-ov-val" style="display:flex;align-items:center;gap:7px">
-                  <span style="font-family:'JetBrains Mono',monospace">{{ summary?.currentIp || '—' }}</span>
-                  <button v-if="summary?.currentIp" class="id-copy-btn" @click="copyToClipboard(summary.currentIp)" title="Copy">
-                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                  </button>
-                </span>
-              </div>
-              <div class="ip-ov-cell">
-                <span class="ip-ov-label">Last Seen</span>
-                <span class="ip-ov-val">{{ player.last_seen ? formatRcDate(player.last_seen) : '—' }}</span>
-              </div>
-              <div class="ip-ov-cell ip-ov-right">
-                <span class="ip-ov-label">ISP / Owner</span>
-                <span class="ip-ov-val" :style="ipInfo?.isp ? '' : 'color:var(--text-muted)'">{{ ipInfo?.isp || (ipInfo === null && summary?.currentIp ? 'Loading…' : '—') }}</span>
-              </div>
-              <div class="ip-ov-cell">
-                <span class="ip-ov-label">Recent IP Count</span>
-                <span class="ip-ov-val">{{ summary?.ipCount ?? '—' }}</span>
-              </div>
-              <div class="ip-ov-cell ip-ov-right">
-                <span class="ip-ov-label">Report IP Count</span>
-                <span class="ip-ov-val" style="color:var(--text-muted)">{{ summary?.ipCount ?? '—' }}</span>
-              </div>
-              <div class="ip-ov-cell" style="border-bottom:none">
-                <span class="ip-ov-label">Changed Recently</span>
-                <span class="ip-ov-val">{{ (summary?.ipCount ?? 0) > 1 ? 'Yes (' + summary.ipCount + ' IPs seen)' : 'No' }}</span>
-              </div>
-              <div class="ip-ov-cell ip-ov-right" style="border-bottom:none">
-                <span class="ip-ov-label">VPN / Proxy</span>
-                <span class="ip-ov-val" :class="ipInfo?.hosting ? 'ip-ov-warn' : ''" :style="!ipInfo?.hosting ? 'color:var(--text-muted)' : ''">
-                  {{ ipInfo === null && summary?.currentIp ? 'Checking…' : (ipInfo?.hosting ? 'Likely VPN / Data Center' : 'No') }}
-                </span>
-              </div>
-            </div>
-          </div>
         </template>
 
         <!-- ── Inventory ── -->
         <template v-else-if="tab==='inventory'">
-
-          <!-- Stats Bar -->
-          <div class="veh-stats-bar" style="margin-bottom:12px">
-            <div class="veh-stat-item">
-              <span class="veh-stat-num">{{ invStats.total }}</span>
-              <span class="veh-stat-lbl">Total Items</span>
-            </div>
-            <div class="veh-stat-div"/>
-            <div class="veh-stat-item">
-              <span class="veh-stat-num">{{ invStats.uniqueTypes }}</span>
-              <span class="veh-stat-lbl">Unique Types</span>
-            </div>
-          </div>
-
+          <div class="sec-card" style="padding:0">
           <!-- Toolbar -->
           <div class="tab-toolbar">
             <div class="tab-search-wrap">
@@ -458,14 +384,14 @@
               </div>
               <span>Metadata</span>
             </label>
-            <button v-if="isAdmin" class="btn btn-primary btn-sm" @click="openAddItem">+ Add Item</button>
+            <button v-if="isAdmin" class="btn btn-ghost btn-sm" @click="openAddItem">+ Add Item</button>
             <span class="tab-count">{{ filteredInventory.length }} items</span>
           </div>
 
           <div v-if="!filteredInventory.length" class="inv-empty">
             {{ invSearch ? 'No items match your search.' : 'Inventory is empty.' }}
           </div>
-          <div v-else class="card" style="padding:0">
+          <template v-else>
             <div class="table-wrap">
               <table>
                 <thead>
@@ -567,40 +493,13 @@
                 </select>
               </div>
             </div>
+          </template>
           </div>
         </template>
 
         <!-- ── Vehicles ── -->
         <template v-else-if="tab==='vehicles'">
-
-          <!-- Stats Bar -->
-          <div class="veh-stats-bar">
-            <div class="veh-stat-item">
-              <span class="veh-stat-num">{{ vehStats.total }}</span>
-              <span class="veh-stat-lbl">Total</span>
-            </div>
-            <div class="veh-stat-div"/>
-            <div class="veh-stat-item">
-              <span class="veh-stat-num" style="color:var(--green)">{{ vehStats.stored }}</span>
-              <span class="veh-stat-lbl">Stored</span>
-            </div>
-            <div class="veh-stat-div"/>
-            <div class="veh-stat-item">
-              <span class="veh-stat-num" style="color:#f59e0b">{{ vehStats.impound }}</span>
-              <span class="veh-stat-lbl">Impounded</span>
-            </div>
-            <div class="veh-stat-div"/>
-            <div class="veh-stat-item" style="flex:2">
-              <span class="veh-stat-num" style="font-size:13px">{{ vehStats.lastAccessed ? new Date(vehStats.lastAccessed).toLocaleString() : '—' }}</span>
-              <span class="veh-stat-lbl">Last Accessed</span>
-            </div>
-            <div class="veh-stat-div"/>
-            <div class="veh-stat-item">
-              <span class="veh-stat-num">{{ vehStats.totalMileage.toFixed(1) }} km</span>
-              <span class="veh-stat-lbl">Total Mileage</span>
-            </div>
-          </div>
-
+          <div class="sec-card" style="padding:0">
           <!-- Toolbar -->
           <div class="tab-toolbar">
             <div class="tab-search-wrap">
@@ -616,26 +515,15 @@
               <option value="plate">Sort: Plate</option>
               <option value="model">Sort: Model</option>
             </select>
-            <template v-if="filteredVehicles.length > vehPerPage">
-              <button class="tab-filter-btn" :disabled="vehPage===1" @click="vehPage--">‹</button>
-              <span class="tab-count">{{ vehPage }} / {{ Math.ceil(filteredVehicles.length / vehPerPage) }}</span>
-              <button class="tab-filter-btn" :disabled="vehPage*vehPerPage>=filteredVehicles.length" @click="vehPage++">›</button>
-              <select v-model.number="vehPerPage" class="tab-filter-btn" style="cursor:pointer" @change="vehPage=1">
-                <option :value="10">10 / pg</option>
-                <option :value="25">25 / pg</option>
-                <option :value="50">50 / pg</option>
-              </select>
-            </template>
             <button v-if="isAdmin" class="btn btn-ghost btn-sm" @click="openAddVehicle">+ Add Vehicle</button>
-            <span class="tab-count" style="margin-left:auto">{{ filteredVehicles.length }} vehicles</span>
+            <span class="tab-count">{{ filteredVehicles.length }} vehicles</span>
           </div>
 
           <div v-if="!filteredVehicles.length" class="inv-empty">
             {{ vehicles.length ? 'No vehicles match the current filter.' : 'No vehicles owned.' }}
           </div>
           <template v-else>
-            <div class="card" style="padding:0">
-              <div class="table-wrap">
+            <div class="table-wrap">
                 <table>
                   <thead>
                     <tr>
@@ -656,6 +544,9 @@
                             <span class="plate-num">{{ v.plate }}</span>
                           </div>
                           <button class="plate-fav-btn" :class="{ active: v.fav }" @click.stop="toggleFav(v)" title="Toggle favourite">{{ v.fav ? '★' : '☆' }}</button>
+                          <button class="plate-link-btn" @click.stop="router.push({ path: '/vehicles', query: { search: v.plate } })" title="Search in Vehicles">
+                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                          </button>
                         </div>
                       </td>
                       <td>
@@ -670,7 +561,7 @@
                       <td>
                         <span v-if="v.impound"                   class="badge badge-red">Impounded</span>
                         <span v-else-if="v.stolen"               class="badge badge-yellow">Stolen</span>
-                        <span v-else-if="v.stored || v.in_garage" class="badge badge-green">Stored</span>
+                        <span v-else-if="v.stored || v.in_garage" class="badge badge-gray">Stored</span>
                         <span v-else                              class="badge badge-gray">Out</span>
                       </td>
                       <td class="veh-mileage">{{ v.mileage != null ? Number(v.mileage).toFixed(1) + ' km' : '—' }}</td>
@@ -685,9 +576,97 @@
                   </tbody>
                 </table>
               </div>
+            <!-- Pagination -->
+            <div class="inv-pagination">
+              <span class="inv-page-info">Showing {{ filteredVehicles.length === 0 ? 0 : (vehPage - 1) * vehPerPage + 1 }} to {{ Math.min(vehPage * vehPerPage, filteredVehicles.length) }} of {{ filteredVehicles.length }} vehicles</span>
+              <div class="inv-page-controls">
+                <button class="inv-page-btn" :disabled="vehPage === 1" @click="vehPage--">‹</button>
+                <button v-for="p in vehTotalPages" :key="p" class="inv-page-btn" :class="{ active: p === vehPage }" @click="vehPage = p">{{ p }}</button>
+                <button class="inv-page-btn" :disabled="vehPage === vehTotalPages" @click="vehPage++">›</button>
+              </div>
+              <div class="inv-perpage">
+                <select v-model.number="vehPerPage" class="inv-sort-select" style="font-size:11px;padding:4px 6px" @change="vehPage=1">
+                  <option :value="10">10 / page</option>
+                  <option :value="25">25 / page</option>
+                  <option :value="50">50 / page</option>
+                </select>
+              </div>
             </div>
-
           </template>
+          </div>
+        </template>
+
+        <!-- ── Phones ── -->
+        <template v-else-if="tab==='phones'">
+          <div class="sec-card" style="padding:0">
+            <div class="tab-toolbar">
+              <div class="tab-search-wrap">
+                <svg class="tab-search-icon" viewBox="0 0 20 20" fill="none"><circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.5"/><path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                <input v-model="phoneSearch" type="text" placeholder="Search number, name or social…" class="tab-search" />
+              </div>
+              <span class="tab-count">{{ filteredPhones.length }} / {{ phones.length }} phone{{ phones.length !== 1 ? 's' : '' }}</span>
+            </div>
+            <div v-if="!phones.length" class="inv-empty">No phones registered to this player.</div>
+            <div v-else-if="!filteredPhones.length" class="empty" style="padding:24px">No phones match</div>
+            <div v-else class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Phone Number</th>
+                    <th>Name</th>
+                    <th>Social Profiles</th>
+                    <th>Status</th>
+                    <th>Last Seen</th>
+                    <th>ID</th>
+                    <th v-if="isAdmin" class="veh-col-actions"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="ph in filteredPhones" :key="ph.id" class="inv-row">
+                    <td>
+                      <input v-if="phoneEditing?.id === ph.id" v-model="phoneEditing.phone_number" class="inline-edit mono" />
+                      <span v-else class="phone-number">
+                        <DatabaseLink :value="ph.phone_number" to="/phones" :params="{ search: ph.phone_number }" :copyable="true" />
+                      </span>
+                    </td>
+                    <td>
+                      <input v-if="phoneEditing?.id === ph.id" v-model="phoneEditing.name" class="inline-edit" />
+                      <span v-else class="phone-name">{{ ph.name || '—' }}</span>
+                    </td>
+                    <td>
+                      <div class="phone-social-list">
+                        <span v-if="ph.twitter_username" class="phone-social-pill" title="Birdy">🐦 {{ ph.twitter_username }}<span v-if="ph.twitter_verified" class="phone-verified"> ✓</span></span>
+                        <span v-if="ph.ig_username"      class="phone-social-pill" title="Instapic">📷 {{ ph.ig_username }}<span v-if="ph.ig_verified" class="phone-verified"> ✓</span></span>
+                        <span v-if="ph.dc_username"      class="phone-social-pill" title="Darkchat">💬 {{ ph.dc_username }}</span>
+                        <span v-if="!ph.twitter_username && !ph.ig_username && !ph.dc_username" style="color:var(--text-muted);font-size:11px">—</span>
+                      </div>
+                    </td>
+                    <td>
+                      <div style="display:flex;gap:4px;flex-wrap:wrap">
+                        <span v-if="ph.is_setup"  class="badge badge-gray" style="font-size:10px">Setup</span>
+                        <span v-else              class="badge badge-gray"  style="font-size:10px">Not Setup</span>
+                        <span v-if="ph.assigned"  class="badge badge-gray" style="font-size:10px">Assigned</span>
+                      </div>
+                    </td>
+                    <td class="veh-accessed">{{ ph.last_seen ? new Date(ph.last_seen).toLocaleString() : '—' }}</td>
+                    <td><span class="phone-id">{{ ph.id }}</span></td>
+                    <td v-if="isAdmin">
+                      <div class="inv-actions" style="gap:4px">
+                        <template v-if="phoneEditing?.id === ph.id">
+                          <button class="inv-remove-btn" @click="savePhone">✓</button>
+                          <button class="inv-remove-btn" @click="phoneEditing = null">✕</button>
+                        </template>
+                        <template v-else>
+                          <button class="inv-remove-btn" @click="phoneEditing = { id: ph.id, phone_number: ph.phone_number, name: ph.name || '' }">✎</button>
+                          <button class="inv-remove-btn" @click="phoneDeleteTarget = ph">×</button>
+                        </template>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
         </template>
 
         <!-- ── Houses ── -->
@@ -719,10 +698,10 @@
                   <tr v-for="h in filteredHouses" :key="h.houseId" class="house-row" @click="router.push('/housing?search=' + encodeURIComponent(h.houseId))">
                     <td><span class="badge badge-gray" style="font-family:'JetBrains Mono',monospace">{{ h.houseId }}</span></td>
                     <td style="font-weight:600">{{ h.address || '—' }}</td>
-                    <td><span :class="'badge ' + (h.locked ? 'badge-red' : 'badge-green')">{{ h.locked ? 'Locked' : 'Unlocked' }}</span></td>
-                    <td><span :class="'badge ' + (h.for_sale ? 'badge-green' : 'badge-gray')">{{ h.for_sale ? 'For Sale' : 'Private' }}</span></td>
+                    <td><span :class="'badge ' + (h.locked ? 'badge-red' : 'badge-gray')">{{ h.locked ? 'Locked' : 'Unlocked' }}</span></td>
+                    <td><span :class="'badge ' + (h.for_sale ? 'badge-gray' : 'badge-gray')">{{ h.for_sale ? 'For Sale' : 'Private' }}</span></td>
                     <td>
-                      <span v-if="h.for_sale" style="color:var(--green);font-weight:600;font-family:'JetBrains Mono',monospace">${{ Number(h.sale_price || 0).toLocaleString() }}</span>
+                      <span v-if="h.for_sale" style="color:var(--text-primary);font-weight:600;font-family:'JetBrains Mono',monospace">${{ Number(h.sale_price || 0).toLocaleString() }}</span>
                       <span v-else style="color:var(--text-muted)">—</span>
                     </td>
                     <td style="font-family:'JetBrains Mono',monospace;color:var(--text-secondary)">{{ h.shell_model || '—' }}</td>
@@ -738,31 +717,74 @@
         <template v-else-if="tab==='flags'">
           <div v-if="!player.flaggedRecords?.length" class="empty" style="padding:48px">No flag history</div>
           <div v-else class="card" style="padding:0">
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th style="width:100px">Status</th>
-                    <th>Reason</th>
-                    <th style="width:140px">Added By</th>
-                    <th style="width:100px">Date</th>
-                    <th style="width:80px;text-align:center">Admin Only</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="f in player.flaggedRecords" :key="f.id">
-                    <td>
-                      <span v-if="f.flagged === 2" class="badge badge-yellow">Soft Ban</span>
-                      <span v-else-if="f.flagged === 1" class="badge badge-red">Flagged</span>
-                      <span v-else class="badge badge-gray">Disabled</span>
-                    </td>
-                    <td style="font-weight:500">{{ f.reason }}</td>
-                    <td style="color:var(--text-secondary)">{{ f.added_by_name || f.added_by || '—' }}</td>
-                    <td style="color:var(--text-muted)">{{ formatFlagDate(f.timestamp) }}</td>
-                    <td style="text-align:center">
-                      <span v-if="f.admin_only" class="badge" style="background:rgba(139,92,246,0.12);color:#a78bfa;border:1px solid rgba(139,92,246,0.25)">Yes</span>
-                      <span v-else class="badge badge-gray">No</span>
-                    </td>
+            <div class="tab-toolbar">
+              <div class="tab-search-wrap">
+                <svg class="tab-search-icon" viewBox="0 0 20 20" fill="none"><circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.5"/><path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                <input v-model="flagSearch" type="text" placeholder="Search reason or added by…" class="tab-search" />
+              </div>
+              <span class="tab-count">{{ filteredFlags.length }} / {{ player.flaggedRecords.length }} flag{{ player.flaggedRecords.length !== 1 ? 's' : '' }}</span>
+            </div>
+            <div v-if="!filteredFlags.length" class="empty" style="padding:24px">No flags match</div>
+            <div v-else class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width:100px">Status</th>
+                  <th>Reason</th>
+                  <th style="width:140px">Added By</th>
+                  <th style="width:100px">Date</th>
+                  <th style="width:80px;text-align:center">Admin Only</th>
+                  <th v-if="isAdmin" style="width:80px"></th>
+                </tr>
+              </thead>
+              <tbody>
+                  <tr v-for="f in filteredFlags" :key="f.id" class="inv-row" :class="{ editing: flagEditing?.id === f.id }">
+                    <template v-if="flagEditing?.id === f.id">
+                      <td>
+                        <select v-model.number="flagEditing.flagged" class="inline-edit" style="width:auto">
+                          <option :value="1">Flagged</option>
+                          <option :value="2">Soft Ban</option>
+                          <option :value="0">Disabled</option>
+                        </select>
+                      </td>
+                      <td><input v-model="flagEditing.reason" class="inline-edit" /></td>
+                      <td></td>
+                      <td></td>
+                      <td>
+                        <select v-model.number="flagEditing.admin_only" class="inline-edit" style="width:auto">
+                          <option :value="1">Yes</option>
+                          <option :value="0">No</option>
+                        </select>
+                      </td>
+                      <td class="act-cell">
+                        <button class="row-save-btn" @click="saveFlagEdit" :disabled="savingFlag">Save</button>
+                        <button class="row-act-icon" @click="flagEditing = null" title="Cancel">
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                        </button>
+                      </td>
+                    </template>
+                    <template v-else>
+                      <td>
+                        <span v-if="f.flagged === 2" class="badge badge-yellow">Soft Ban</span>
+                        <span v-else-if="f.flagged === 1" class="badge badge-red">Flagged</span>
+                        <span v-else class="badge badge-gray">Disabled</span>
+                      </td>
+                      <td style="font-weight:500">{{ f.reason }}</td>
+                      <td style="color:var(--text-secondary)">{{ f.added_by_name || f.added_by || '—' }}</td>
+                      <td style="color:var(--text-muted)">{{ formatFlagDate(f.timestamp) }}</td>
+                      <td style="text-align:center">
+                        <span v-if="f.admin_only" class="badge" style="background:rgba(139,92,246,0.12);color:#a78bfa;border:1px solid rgba(139,92,246,0.25)">Yes</span>
+                        <span v-else class="badge badge-gray">No</span>
+                      </td>
+                      <td v-if="isAdmin" class="act-cell">
+                        <button class="row-act-icon" @click="flagEditing = { id: f.id, flagged: f.flagged, reason: f.reason, admin_only: f.admin_only ? 1 : 0, license: f.license, added_by: f.added_by, notify: f.notify }" title="Edit">
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                        </button>
+                        <button class="row-act-icon danger" @click="flagDeleteTarget = f" title="Delete">
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+                        </button>
+                      </td>
+                    </template>
                   </tr>
                 </tbody>
               </table>
@@ -786,8 +808,8 @@
                 <button class="tab-filter-btn" :class="{ active: txStatusFilter==='pending' }"   @click="txStatusFilter='pending'">Pending</button>
                 <button class="tab-filter-btn" :class="{ active: txStatusFilter==='completed' }" @click="txStatusFilter='completed'">Paid</button>
               </div>
+              <button v-if="isAdmin" class="btn btn-ghost btn-sm" @click="openTxModal()">+ Add Invoice</button>
               <span class="tab-count">{{ filteredTransactions.length }} records</span>
-              <button v-if="isAdmin" class="btn btn-primary btn-sm" @click="openTxModal()">+ Add Invoice</button>
             </div>
             <div v-if="!transactions.length" class="empty" style="padding:24px">No transaction history found</div>
             <div v-else-if="!filteredTransactions.length" class="empty" style="padding:24px">No transactions match</div>
@@ -1036,6 +1058,65 @@
       </div><!-- /profile-sidebar -->
 
       </div><!-- /profile-wrap -->
+
+      <!-- Full-width activity row — only shown on General tab -->
+      <div v-if="tab === 'general'" class="general-bottom-grid" style="margin-top:14px">
+
+        <!-- Recent Changes / Audit Timeline -->
+        <div class="sec-card">
+          <div class="sec-header">
+            <span class="sec-title">Recent Changes / Audit Timeline</span>
+            <button class="btn btn-ghost btn-sm" @click="tab='auditlog'">View Full Log</button>
+          </div>
+          <div style="padding:0">
+            <div v-if="!summary?.recentChanges?.length" style="padding:14px 16px;color:var(--text-muted);font-size:13px">No recent changes recorded</div>
+            <div v-else class="rct-scroll">
+              <div v-for="(rc, i) in summary.recentChanges" :key="i" class="rct-row">
+                <span class="rct-dot" :class="rcDotClass(rc)"/>
+                <span class="rct-date">{{ formatRcDate(rc.created_at) }}</span>
+                <span class="rct-action">{{ formatRcAction(rc) }}</span>
+                <span class="rct-by">by {{ rc.performer_name || rc.performed_by || 'system' }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Transaction History -->
+        <div class="sec-card">
+          <div class="sec-header">
+            <div>
+              <span class="sec-title">Transaction History</span>
+              <span style="font-size:11px;color:var(--text-muted);font-weight:400;margin-left:6px">(Latest 100)</span>
+            </div>
+            <button class="btn btn-ghost btn-sm" @click="tab='transactions'">View All Transactions</button>
+          </div>
+          <div style="padding:0">
+            <div v-if="transactionsLoading" style="padding:14px 16px;color:var(--text-muted);font-size:13px">Loading…</div>
+            <div v-else-if="!transactions.length" style="padding:14px 16px;color:var(--text-muted);font-size:13px">No transaction history</div>
+            <div v-else class="table-wrap tx-table-wrap">
+              <table>
+                <tbody>
+                  <tr v-for="tx in transactions.slice(0, 10)" :key="tx.id" class="tx-row">
+                    <td class="tx-type">{{ formatTxType(tx) }}</td>
+                    <td class="tx-desc">{{ txDescription(tx) }}</td>
+                    <td class="tx-amount" :class="Number(tx.amount) >= 0 ? 'tx-pos' : 'tx-neg'">
+                      {{ Number(tx.amount) >= 0 ? '+' : '-' }}${{ Number(Math.abs(tx.amount||0)).toLocaleString() }}
+                    </td>
+                    <td><span :class="txStatusClass(tx.status)">{{ txStatusLabel(tx.status) }}</span></td>
+                    <td>
+                      <div class="tx-date-wrap">
+                        <span class="tx-date-abs">{{ formatRcDate(tx.created_at) }}</span>
+                        <span class="tx-date-rel">{{ relativeTime(tx.created_at) }}</span>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
       </template>
       <div v-else class="empty">Player not found</div>
     </div>
@@ -1259,6 +1340,22 @@
       </div>
     </div>
 
+    <!-- Delete Phone Confirm -->
+    <div v-if="phoneDeleteTarget" class="modal-overlay" @click.self="phoneDeleteTarget = null">
+      <div class="modal" style="max-width:380px">
+        <h3>Delete Phone</h3>
+        <p style="font-size:13px;color:var(--text-secondary);margin:12px 0 20px">
+          Delete phone <strong>{{ phoneDeleteTarget.phone_number }}</strong>? This cannot be undone.
+        </p>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" @click="phoneDeleteTarget = null">Cancel</button>
+          <button class="btn btn-sm" style="background:var(--red);color:#fff;border:none;padding:6px 14px;border-radius:var(--radius);font-size:12px;font-weight:600;cursor:pointer" :disabled="phoneDeleting" @click="deletePhone(phoneDeleteTarget.id)">
+            {{ phoneDeleting ? 'Deleting…' : 'Yes, delete' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- Remove Vehicle Confirm -->
     <div v-if="removeVehicleTarget" class="modal-overlay" @click.self="removeVehicleTarget=null">
       <div class="modal" style="max-width:380px">
@@ -1269,6 +1366,20 @@
         <div class="modal-footer">
           <button class="btn btn-ghost" @click="removeVehicleTarget=null">Cancel</button>
           <button class="btn btn-sm" style="background:var(--red);color:#fff;border:none;padding:6px 14px;border-radius:var(--radius);font-size:12px;font-weight:600;cursor:pointer" :disabled="removingVehicle" @click="doRemoveVehicle">{{ removingVehicle ? 'Removing…' : 'Yes, remove' }}</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Delete Flag Confirm -->
+    <div v-if="flagDeleteTarget" class="modal-overlay" @click.self="flagDeleteTarget=null">
+      <div class="modal" style="max-width:400px">
+        <h3>Delete Flag</h3>
+        <p style="font-size:13px;color:var(--text-secondary);margin:12px 0 20px">
+          Delete this flag record? This cannot be undone.
+        </p>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" @click="flagDeleteTarget=null">Cancel</button>
+          <button class="btn btn-sm" style="background:var(--red);color:#fff;border:none;padding:6px 14px;border-radius:var(--radius);font-size:12px;font-weight:600;cursor:pointer" :disabled="savingFlag" @click="confirmFlagDelete">{{ savingFlag ? 'Deleting…' : 'Yes, delete' }}</button>
         </div>
       </div>
     </div>
@@ -1351,6 +1462,11 @@
             <option :value="1">Yes</option>
           </select>
         </div>
+        <div class="form-group">
+          <label>Transfer Owner</label>
+          <input type="text" v-model="editVehicle.newOwner" placeholder="Leave blank to keep current owner" />
+          <div style="font-size:11px;color:var(--text-muted);margin-top:4px">Enter a character identifier to transfer ownership, e.g. <code style="font-family:monospace">char1:abc123</code></div>
+        </div>
         <div class="modal-footer">
           <button class="btn btn-ghost" :disabled="saving.vehicle" @click="modal=null">Cancel</button>
           <button class="btn btn-primary" :disabled="saving.vehicle" @click="saveVehicle">{{ saving.vehicle ? 'Saving…' : 'Save' }}</button>
@@ -1365,15 +1481,67 @@
 import { ref, computed, reactive, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
+import DatabaseLink from '../components/DatabaseLink.vue'
 import { useAuth } from '../context/useAuth.js'
+import { usePerms } from '../context/usePerms.js'
 
 const route = useRoute(), router = useRouter()
 const { user } = useAuth()
+const { canEdit: isAdmin } = usePerms()
 const id = computed(() => decodeURIComponent(route.params.identifier))
-const isAdmin = computed(() => user.value?.role === 'admin' || user.value?.role === 'management')
 const activeFlags = computed(() => (player.value?.flaggedRecords || []).filter(f => f.flagged > 0))
+
+const editingAddress = ref(false)
+const addressDraft = ref('')
+const savingAddress = ref(false)
+
+function startEditAddress() {
+  addressDraft.value = player.value?.address || ''
+  editingAddress.value = true
+}
+
+async function saveAddress() {
+  if (savingAddress.value) return
+  savingAddress.value = true
+  try {
+    await axios.put(`/api/players/${route.params.identifier}/address`, { address: addressDraft.value })
+    player.value.address = addressDraft.value
+    editingAddress.value = false
+  } catch (err) {
+    console.error('Failed to save address', err)
+  } finally {
+    savingAddress.value = false
+  }
+}
 const siblings = ref([])
 const siblingsLoading = ref(true)
+const phones = ref([])
+const phoneEditing = ref(null)
+const phoneDeleteTarget = ref(null)
+const phoneDeleting = ref(false)
+
+async function savePhone() {
+  if (!phoneEditing.value) return
+  try {
+    await axios.put(
+      `/api/players/${encodeURIComponent(player.value.identifier)}/phones/${encodeURIComponent(phoneEditing.value.id)}`,
+      { phone_number: phoneEditing.value.phone_number, name: phoneEditing.value.name }
+    )
+    const idx = phones.value.findIndex(p => p.id === phoneEditing.value.id)
+    if (idx >= 0) phones.value[idx] = { ...phones.value[idx], ...phoneEditing.value }
+    phoneEditing.value = null
+  } catch {}
+}
+
+async function deletePhone(phoneId) {
+  phoneDeleting.value = true
+  try {
+    await axios.delete(`/api/players/${encodeURIComponent(player.value.identifier)}/phones/${encodeURIComponent(phoneId)}`)
+    phones.value = phones.value.filter(p => p.id !== phoneId)
+    phoneDeleteTarget.value = null
+  } catch {}
+  phoneDeleting.value = false
+}
 
 function formatFlagDate(v) {
   if (!v) return '—'
@@ -1393,6 +1561,8 @@ const invSearch = ref(''), invSort = ref('slot'), invCategoryFilter = ref('all')
 const txSearch = ref(''), txStatusFilter = ref('all')
 const auditSearch = ref('')
 const houseSearch = ref('')
+const phoneSearch = ref('')
+const flagSearch  = ref('')
 const showMeta = ref(false)
 const invPage = ref(1), invPerPage = ref(25)
 const expandedItems = ref(new Set())
@@ -1488,6 +1658,7 @@ const filteredVehicles = computed(() => {
     return (new Date(b.last_accessed||0)) - (new Date(a.last_accessed||0))
   })
 })
+const vehTotalPages = computed(() => Math.max(1, Math.ceil(filteredVehicles.value.length / vehPerPage.value)))
 const pagedVehicles = computed(() => {
   const s = (vehPage.value - 1) * vehPerPage.value
   return filteredVehicles.value.slice(s, s + vehPerPage.value)
@@ -1525,6 +1696,9 @@ watch([vehSearch, vehFilter, vehSort], () => { vehPage.value = 1 })
 watch([invSearch, invCategoryFilter, invSort], () => { invPage.value = 1 })
 const togglingDisable = ref(false)
 const removingFlag = ref(null)
+const flagEditing = ref(null)
+const flagDeleteTarget = ref(null)
+const savingFlag = ref(false)
 const deleteCharModal = ref(false)
 const deleteCharConfirmName = ref('')
 const deletingChar = ref(false)
@@ -1614,6 +1788,27 @@ const filteredHouses = computed(() => {
   )
 })
 
+const filteredPhones = computed(() => {
+  if (!phoneSearch.value) return phones.value
+  const q = phoneSearch.value.toLowerCase()
+  return phones.value.filter(ph =>
+    (ph.phone_number || '').toLowerCase().includes(q) ||
+    (ph.name || '').toLowerCase().includes(q) ||
+    (ph.twitter_username || '').toLowerCase().includes(q) ||
+    (ph.ig_username || '').toLowerCase().includes(q) ||
+    (ph.dc_username || '').toLowerCase().includes(q)
+  )
+})
+
+const filteredFlags = computed(() => {
+  if (!flagSearch.value) return player.value?.flaggedRecords || []
+  const q = flagSearch.value.toLowerCase()
+  return (player.value?.flaggedRecords || []).filter(f =>
+    (f.reason || '').toLowerCase().includes(q) ||
+    (f.added_by_name || f.added_by || '').toLowerCase().includes(q)
+  )
+})
+
 const invStats = computed(() => {
   const all = inventory.value
   const total = all.reduce((s, i) => s + i.count, 0)
@@ -1623,7 +1818,7 @@ const invStats = computed(() => {
   return { total, uniqueTypes, weight, contraband }
 })
 
-const INV_CAT_COLORS = { 'Weapons': '#f87171', 'Contraband': '#a78bfa', 'Personal': '#60a5fa', 'Food & Drink': '#34d399', 'Other': '#94a3b8' }
+const INV_CAT_COLORS = { 'Weapons': '#f87171', 'Contraband': '#a78bfa', 'Personal': '#94a3b8', 'Food & Drink': '#4ade80', 'Other': '#6b7280' }
 const invCategoryBreakdown = computed(() => {
   const cats = {}
   inventory.value.forEach(i => {
@@ -1919,13 +2114,14 @@ const repData = computed(() => {
 
 const tabList = computed(() => [
   { key: 'general',      label: 'General' },
+  { key: 'identifiers',  label: 'Identifiers' },
   { key: 'inventory',    label: `Inventory (${inventory.value.length})` },
-  { key: 'vehicles',     label: `Vehicles (${vehicles.value.length})` },
+  { key: 'vehicles',     label: `Owned Vehicles (${vehicles.value.length})` },
+  { key: 'phones',       label: `Phones (${phones.value.length})` },
   { key: 'houses',       label: `Houses (${houses.value.length})` },
   { key: 'transactions', label: 'Transactions' },
-  { key: 'auditlog',     label: 'Audit Log' },
-  { key: 'identifiers',  label: 'Identifiers' },
   { key: 'flags',        label: `Flags (${(player.value?.flaggedRecords||[]).length})` },
+  { key: 'auditlog',     label: 'Audit Log' },
 ])
 
 function formatSiblingJob(job) {
@@ -2118,7 +2314,7 @@ function txStatusLabel(status) {
 
 function txStatusClass(status) {
   const s = (status || '').toLowerCase()
-  if (s === 'completed' || s === 'paid') return 'badge badge-green'
+  if (s === 'completed' || s === 'paid') return 'badge badge-gray'
   if (s === 'pending') return 'badge badge-yellow'
   if (s === 'cancelled' || s === 'canceled') return 'badge badge-gray'
   return 'badge badge-gray'
@@ -2131,6 +2327,7 @@ async function loadProfile(identifier) {
   transactionsLoading.value = true
   player.value = null
   siblings.value = []
+  phones.value = []
   summary.value = null
   ipHistory.value = []
   transactions.value = []
@@ -2159,6 +2356,7 @@ async function loadProfile(identifier) {
   axios.get('/api/jobs').then(r => { jobs.value = r.data }).catch(() => {})
   if (p?.job) axios.get(`/api/jobs/${p.job}/grades`).then(r => { currentJobGrades.value = r.data }).catch(() => {})
   axios.get(`/api/players/${enc}/siblings`).then(r => { siblings.value = r.data }).catch(() => {}).finally(() => { siblingsLoading.value = false })
+  axios.get(`/api/players/${enc}/phones`).then(r => { phones.value = r.data }).catch(() => {})
   axios.get(`/api/players/${enc}/jobs`).then(r => { userJobs.value = r.data }).catch(() => {})
   axios.get(`/api/players/${enc}/summary`).then(r => {
     summary.value = r.data
@@ -2284,6 +2482,40 @@ async function removeFlag(flagId) {
   } finally { removingFlag.value = null }
 }
 
+async function saveFlagEdit() {
+  if (!flagEditing.value) return
+  savingFlag.value = true
+  try {
+    await axios.put(`/api/flagged/${flagEditing.value.id}`, {
+      flagged:    flagEditing.value.flagged,
+      reason:     flagEditing.value.reason,
+      admin_only: flagEditing.value.admin_only,
+      license:    flagEditing.value.license,
+      added_by:   flagEditing.value.added_by,
+      notify:     flagEditing.value.notify,
+    })
+    const idx = player.value.flaggedRecords.findIndex(f => f.id === flagEditing.value.id)
+    if (idx >= 0) player.value.flaggedRecords[idx] = { ...player.value.flaggedRecords[idx], ...flagEditing.value }
+    flagEditing.value = null
+    showToast('Flag updated')
+  } catch (err) {
+    showToast(err.response?.data?.error || 'Failed to update flag', 'error')
+  } finally { savingFlag.value = false }
+}
+
+async function confirmFlagDelete() {
+  if (!flagDeleteTarget.value) return
+  savingFlag.value = true
+  try {
+    await axios.delete(`/api/flagged/${flagDeleteTarget.value.id}`)
+    player.value.flaggedRecords = player.value.flaggedRecords.filter(f => f.id !== flagDeleteTarget.value.id)
+    showToast('Flag deleted')
+    flagDeleteTarget.value = null
+  } catch (err) {
+    showToast(err.response?.data?.error || 'Failed to delete flag', 'error')
+  } finally { savingFlag.value = false }
+}
+
 async function toggleDisable() {
   togglingDisable.value = true
   try {
@@ -2350,7 +2582,7 @@ function parseHouseKeys(val) {
 }
 
 function openVehicleEdit(v) {
-  editVehicle.value = { _oldPlate: v.plate, newPlate: v.plate, type: v.type || 'car', stored: v.stored ? 1 : 0, impound: v.impound ? 1 : 0, nickname: v.nickname || '' }
+  editVehicle.value = { _oldPlate: v.plate, newPlate: v.plate, type: v.type || 'car', stored: v.stored ? 1 : 0, impound: v.impound ? 1 : 0, nickname: v.nickname || '', newOwner: '' }
   modal.value = 'vehicle'
 }
 
@@ -2368,9 +2600,15 @@ async function saveVehicle() {
     const { data } = await axios.put(`/api/players/${encodeURIComponent(id.value)}/vehicles/${encodeURIComponent(editVehicle.value._oldPlate)}`, editVehicle.value)
     const finalPlate = data.plate || editVehicle.value.newPlate
     const idx = vehicles.value.findIndex(v => v.plate === editVehicle.value._oldPlate)
-    if (idx !== -1) vehicles.value[idx] = { ...vehicles.value[idx], plate: finalPlate, type: editVehicle.value.type, stored: Number(editVehicle.value.stored), impound: Number(editVehicle.value.impound), nickname: editVehicle.value.nickname }
+    if (data.owner) {
+      // ownership transferred — remove from this player's list
+      if (idx !== -1) vehicles.value.splice(idx, 1)
+      showToast('Vehicle transferred to new owner')
+    } else {
+      if (idx !== -1) vehicles.value[idx] = { ...vehicles.value[idx], plate: finalPlate, type: editVehicle.value.type, stored: Number(editVehicle.value.stored), impound: Number(editVehicle.value.impound), nickname: editVehicle.value.nickname }
+      showToast('Vehicle updated')
+    }
     modal.value = null
-    showToast('Vehicle updated')
   } catch (err) {
     showToast(err.response?.data?.error || `Failed to save vehicle (${err.response?.status ?? 'network error'})`, 'error')
   } finally { saving.vehicle = false }
@@ -2379,13 +2617,13 @@ async function saveVehicle() {
 
 <style scoped>
 /* Profile layout */
-.profile-wrap { max-width: 1400px; display: flex; gap: 16px; align-items: start; }
+.profile-wrap { max-width: 1400px; display: flex; gap: 16px; align-items: start; margin-top: -8px; }
 .profile-main { flex: 1; min-width: 0; }
-.profile-sidebar { width: 240px; flex-shrink: 0; display: flex; flex-direction: column; gap: 12px; position: sticky; top: 16px; }
+.profile-sidebar { width: 260px; flex-shrink: 0; display: flex; flex-direction: column; gap: 12px; position: sticky; top: 16px; }
 .inline-edit-card { margin-bottom: 14px; }
 
 /* Polished profile page header */
-.profile-phdr { padding: 16px 28px 14px !important; }
+.profile-phdr { padding: 8px 28px 8px !important; }
 .back-btn { display: inline-block; font-size: 11.5px; font-weight: 600; color: var(--text-muted); cursor: pointer; padding: 0; border-radius: 0; transition: color 0.15s; margin-bottom: 10px; }
 .back-btn:hover { color: var(--text-primary); }
 .phdr-body { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
@@ -2404,6 +2642,22 @@ async function saveVehicle() {
 .avatar-photo { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
 .profile-name { font-size: 20px; font-weight: 700; color: var(--text-primary); }
 .profile-id { font-size: 12px; font-family: 'JetBrains Mono', monospace; color: var(--text-muted); margin-top: 2px; }
+.profile-meta-row { display: flex; align-items: center; gap: 5px; margin-top: 6px; flex-wrap: wrap; }
+.profile-meta-item { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-muted); }
+.profile-meta-item svg { flex-shrink: 0; opacity: 0.7; }
+.profile-meta-sep { font-size: 11px; color: var(--border-light); }
+.profile-meta-admin { color: var(--red) !important; }
+.profile-address { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-muted); flex-wrap: wrap; }
+.address-text { color: var(--text-muted); }
+.address-edit-btn { background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 1px 3px; border-radius: 3px; display: flex; align-items: center; opacity: 0; transition: opacity 0.15s; }
+.profile-address:hover .address-edit-btn { opacity: 1; }
+.address-edit-btn:hover { color: var(--text-primary); background: rgba(255,255,255,0.07); }
+.address-input { background: var(--bg-elevated); border: 1px solid var(--border-light); border-radius: var(--radius); color: var(--text-primary); font-size: 12px; font-family: inherit; padding: 2px 7px; outline: none; width: 220px; }
+.address-btn { font-size: 11px; font-weight: 600; font-family: inherit; border-radius: var(--radius); padding: 2px 8px; cursor: pointer; border: 1px solid var(--border); transition: all 0.15s; }
+.address-save { background: rgba(255,255,255,0.07); color: var(--text-primary); border-color: rgba(255,255,255,0.14); }
+.address-save:hover { background: rgba(255,255,255,0.15); }
+.address-cancel { background: transparent; color: var(--text-muted); }
+.address-cancel:hover { color: var(--text-primary); }
 
 /* Action buttons (inside profile header card) */
 .action-btn { padding: 5px 11px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius); font-size: 11px; font-weight: 600; color: var(--text-secondary); cursor: pointer; transition: all 0.15s; white-space: nowrap; }
@@ -2413,6 +2667,9 @@ async function saveVehicle() {
 .general-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; align-items: start; }
 .g-col { display: flex; flex-direction: column; gap: 14px; }
 .general-siblings { align-self: stretch; }
+
+/* General tab bottom grid (Recent Changes | Transaction History) */
+.general-bottom-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
 
 /* Section cards */
 .sec-card { background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-lg); margin-bottom: 0; overflow: hidden; }
@@ -2425,7 +2682,7 @@ async function saveVehicle() {
 /* Money (legacy grid kept for any fallback usage) */
 .money-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; }
 .money-cell { display: flex; flex-direction: column; gap: 4px; }
-.money-val { font-size: 15px; font-weight: 700; color: var(--green); }
+.money-val { font-size: 15px; font-weight: 700; color: var(--text-primary); }
 
 /* Character fields */
 .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
@@ -2434,7 +2691,7 @@ async function saveVehicle() {
 .field-label { font-size: 10px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; }
 .field-val { font-size: 13px; font-weight: 600; color: var(--text-primary); }
 .field-input { background: var(--bg-elevated); border: 1px solid var(--border-light); color: var(--text-primary); border-radius: var(--radius); padding: 5px 8px; font-size: 12px; font-family: inherit; outline: none; width: 100%; }
-.field-input:focus { border-color: rgba(255,255,255,0.3); }
+.field-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
 
 
 /* Inventory */
@@ -2457,7 +2714,7 @@ async function saveVehicle() {
 .inv-page-controls { display: flex; gap: 3px; }
 .inv-page-btn { background: var(--bg-elevated); border: 1px solid var(--border); color: var(--text-muted); border-radius: var(--radius); padding: 3px 9px; font-size: 12px; cursor: pointer; transition: all 0.15s; }
 .inv-page-btn:hover:not(:disabled) { color: var(--text-primary); border-color: var(--border-light); }
-.inv-page-btn.active { background: rgba(255,255,255,0.1); border-color: var(--border-light); color: var(--text-primary); }
+.inv-page-btn.active { background: var(--bg-active); border-color: var(--border-strong); color: var(--text-primary); }
 .inv-page-btn:disabled { opacity: 0.35; cursor: default; }
 .inv-perpage { display: flex; align-items: center; }
 .inv-donut-wrap { display: flex; flex-direction: column; align-items: center; margin-bottom: 12px; }
@@ -2479,8 +2736,8 @@ async function saveVehicle() {
 .inv-edit-btn:hover { border-color: var(--border-light); color: var(--text-primary); background: var(--bg-elevated); }
 
 .inv-row { cursor: pointer; transition: background 0.1s; }
-.inv-row:hover { background: rgba(255,255,255,0.04); }
-.inv-row.inv-expanded { background: rgba(255,255,255,0.05); }
+.inv-row:hover { background: var(--bg-hover); }
+.inv-row.inv-expanded { background: var(--bg-active); }
 .inv-slot { color: var(--text-muted); font-size: 11px; font-family: 'JetBrains Mono', monospace; text-align: center; }
 .inv-item-name { font-size: 13px; font-weight: 600; color: var(--text-primary); }
 .inv-item-raw { font-size: 10.5px; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; margin-top: 1px; }
@@ -2499,9 +2756,9 @@ async function saveVehicle() {
 .tag-ammo    { background: rgba(251,191,36,0.12);  color: #fbbf24; border-color: rgba(251,191,36,0.25); }
 .tag-serial  { background: var(--bg-elevated);      color: var(--text-muted); border-color: var(--border); font-family: 'JetBrains Mono', monospace; font-size: 10px; }
 .tag-comp    { background: rgba(99,102,241,0.12);   color: #818cf8; border-color: rgba(99,102,241,0.25); }
-.tag-quality { background: rgba(34,197,94,0.1);     color: var(--green); border-color: rgba(34,197,94,0.2); }
+.tag-quality { background: rgba(255,255,255,0.07); color: var(--text-secondary); border-color: rgba(255,255,255,0.12); }
 .tag-meta    { background: var(--bg-elevated);      color: var(--text-muted); border-color: var(--border); }
-.dur-good    { background: rgba(34,197,94,0.1);     color: var(--green); border-color: rgba(34,197,94,0.2) !important; }
+.dur-good    { background: rgba(255,255,255,0.07); color: var(--text-secondary); border-color: rgba(255,255,255,0.12) !important; }
 .dur-mid     { background: rgba(251,191,36,0.12);   color: var(--yellow); border-color: rgba(251,191,36,0.2) !important; }
 .dur-bad     { background: rgba(248,113,113,0.1);   color: var(--red); border-color: rgba(248,113,113,0.2) !important; }
 
@@ -2517,7 +2774,7 @@ async function saveVehicle() {
 
 .dur-bar { height: 4px; background: var(--border); border-radius: 2px; width: 100px; overflow: hidden; margin-bottom: 3px; }
 .dur-fill { height: 100%; border-radius: 2px; }
-.dur-fill.dur-good { background: var(--green); }
+.dur-fill.dur-good { background: #475569; }
 .dur-fill.dur-mid  { background: var(--yellow); }
 .dur-fill.dur-bad  { background: var(--red); }
 .dur-pct { font-size: 11px; font-weight: 600; }
@@ -2530,11 +2787,11 @@ async function saveVehicle() {
 .veh-stat-div { width: 1px; background: var(--border); align-self: stretch; flex-shrink: 0; }
 .veh-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 .veh-search { flex: 1; min-width: 160px; max-width: 240px; background: var(--bg-elevated); border: 1px solid var(--border); color: var(--text-primary); border-radius: var(--radius); padding: 6px 10px; font-size: 12px; outline: none; }
-.veh-search:focus { border-color: var(--accent); }
+.veh-search:focus { border-color: rgba(59,130,246,0.5); box-shadow: 0 0 0 3px rgba(59,130,246,0.1); }
 .veh-filters { display: flex; gap: 4px; flex-wrap: wrap; }
 .veh-filter-btn { background: var(--bg-elevated); border: 1px solid var(--border); color: var(--text-muted); border-radius: var(--radius); padding: 4px 10px; font-size: 11px; font-weight: 600; cursor: pointer; transition: all 0.15s; }
-.veh-filter-btn:hover { color: var(--text-primary); border-color: rgba(255,255,255,0.2); }
-.veh-filter-btn.active { background: rgba(255,255,255,0.1); border-color: var(--border-light); color: var(--text-primary); }
+.veh-filter-btn:hover { color: var(--text-primary); border-color: rgba(255,255,255,0.16); }
+.veh-filter-btn.active { background: rgba(255,255,255,0.09); border-color: rgba(255,255,255,0.16); color: var(--text-primary); }
 .veh-toolbar-right { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .veh-sort-select { background: var(--bg-elevated); border: 1px solid var(--border); color: var(--text-primary); border-radius: var(--radius); padding: 5px 8px; font-size: 12px; cursor: pointer; outline: none; }
 .veh-col-plate   { width: 110px; }
@@ -2548,6 +2805,13 @@ async function saveVehicle() {
 .veh-job-tag { display: inline-block; font-size: 10px; background: rgba(251,191,36,0.12); color: var(--yellow); border: 1px solid rgba(251,191,36,0.25); border-radius: 4px; padding: 1px 5px; margin-top: 3px; }
 .veh-mileage { font-size: 12px; color: var(--text-secondary); }
 .veh-accessed { font-size: 12px; color: var(--text-muted); }
+/* Phone tab */
+.phone-number { font-size: 13px; font-weight: 700; color: var(--text-primary); letter-spacing: 0.03em; font-family: monospace; }
+.phone-name   { font-size: 13px; color: var(--text-secondary); }
+.phone-id     { font-size: 10.5px; color: var(--text-muted); font-family: monospace; word-break: break-all; }
+.phone-social-list { display: flex; flex-direction: column; gap: 3px; }
+.phone-social-pill { font-size: 11px; color: var(--text-secondary); white-space: nowrap; }
+.phone-verified { color: var(--text-muted); font-size: 10px; }
 .veh-page-btn { background: var(--bg-elevated); border: 1px solid var(--border); color: var(--text-primary); border-radius: var(--radius); width: 26px; height: 26px; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; }
 .veh-page-btn:disabled { opacity: 0.35; cursor: default; }
 .veh-page-num { font-size: 11px; font-weight: 600; color: var(--text-muted); white-space: nowrap; }
@@ -2584,18 +2848,21 @@ async function saveVehicle() {
 }
 .plate-fav-btn:hover { color: #fbbf24; transform: scale(1.2); }
 .plate-fav-btn.active { color: #fbbf24; }
+.plate-link-btn { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 3px; color: var(--text-muted); cursor: pointer; border: none; background: transparent; opacity: 0; transition: all 0.12s; padding: 0; flex-shrink: 0; }
+.plate-wrap:hover .plate-link-btn { opacity: 1; }
+.plate-link-btn:hover { color: var(--text-primary); background: rgba(255,255,255,0.08); }
 
 /* Obtained / origin tags */
 .veh-meta-row { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .veh-ob-tag { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 3px; border: 1px solid transparent; text-transform: uppercase; letter-spacing: 0.04em; }
 .ob-spawned { background: rgba(251,191,36,0.12); color: #fbbf24; border-color: rgba(251,191,36,0.25); }
-.ob-buyback { background: rgba(96,165,250,0.12); color: #60a5fa; border-color: rgba(96,165,250,0.25); }
+.ob-buyback { background: rgba(100,116,139,0.12); color: #94A3B8; border-color: rgba(100,116,139,0.25); }
 .ob-shop    { background: rgba(52,211,153,0.12); color: #34d399; border-color: rgba(52,211,153,0.25); }
 .ob-impound { background: rgba(248,113,113,0.12); color: #f87171; border-color: rgba(248,113,113,0.25); }
 .ob-reward  { background: rgba(167,139,250,0.12); color: #a78bfa; border-color: rgba(167,139,250,0.25); }
 .ob-other   { background: var(--bg-elevated); color: var(--text-muted); border-color: var(--border); }
 .house-row { cursor: pointer; }
-.house-row:hover { background: rgba(255,255,255,0.04); }
+.house-row:hover { background: var(--bg-hover); }
 .btn-danger { background: var(--red-dim); color: var(--red); border: 1px solid rgba(248,113,113,0.25); border-radius: var(--radius); padding: 5px 11px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s; }
 .btn-danger:hover { background: var(--red); color: #fff; }
 
@@ -2605,7 +2872,7 @@ async function saveVehicle() {
 .ss-label { font-size: 10px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 2px; }
 .ss-main { display: flex; align-items: center; gap: 6px; }
 .ss-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-.ss-dot-active   { background: var(--green);  box-shadow: 0 0 5px rgba(34,197,94,0.45); }
+.ss-dot-active   { background: var(--green); }
 .ss-dot-away     { background: #f59e0b;        box-shadow: 0 0 5px rgba(245,158,11,0.45); }
 .ss-dot-inactive { background: #f97316;        box-shadow: 0 0 5px rgba(249,115,22,0.4); }
 .ss-dot-dormant  { background: var(--red);     box-shadow: 0 0 5px rgba(248,113,113,0.4); }
@@ -2622,7 +2889,7 @@ async function saveVehicle() {
   box-shadow: 0 8px 24px rgba(0,0,0,0.5);
   pointer-events: none;
 }
-.toast-success { background: var(--bg-elevated); border: 1px solid var(--green); color: var(--green); }
+.toast-success { background: var(--bg-elevated); border: 1px solid var(--border-strong); color: var(--text-primary); }
 .toast-error   { background: var(--bg-elevated); border: 1px solid var(--red);   color: var(--red); }
 .toast-enter-active, .toast-leave-active { transition: all 0.2s; }
 .toast-enter-from, .toast-leave-to { opacity: 0; transform: translateY(8px); }
@@ -2679,8 +2946,8 @@ async function saveVehicle() {
 .id-val { flex: 1; font-size: 12.5px; font-weight: 500; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; font-family: 'JetBrains Mono', monospace; }
 .id-copy-btn { flex-shrink: 0; width: 24px; height: 24px; border-radius: 5px; border: 1px solid var(--border); background: var(--bg-elevated); color: var(--text-muted); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; padding: 0; }
 .id-copy-btn:hover { border-color: var(--border-light); color: var(--text-primary); }
-.id-link { color: #60a5fa; cursor: pointer; font-weight: 600; font-size: 12px; font-family: inherit; }
-.id-link:hover { text-decoration: underline; color: #93c5fd; }
+.id-link { color: #94A3B8; cursor: pointer; font-weight: 600; font-size: 12px; font-family: inherit; }
+.id-link:hover { text-decoration: underline; color: var(--text-primary); }
 
 /* Known Aliases pills (legacy, kept for other uses) */
 .alias-pills { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 16px; }
@@ -2718,9 +2985,9 @@ async function saveVehicle() {
 .rc-action { font-size: 12.5px; font-weight: 600; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rc-by { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
 .rc-date { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
-.rc-added   { border-left-color: rgba(34,197,94,0.55);   background: rgba(34,197,94,0.045); }
+.rc-added   { border-left-color: rgba(148,163,184,0.45); background: rgba(148,163,184,0.04); }
 .rc-removed { border-left-color: rgba(248,113,113,0.55); background: rgba(248,113,113,0.045); }
-.rc-edited  { border-left-color: rgba(96,165,250,0.55);  background: rgba(96,165,250,0.045); }
+.rc-edited  { border-left-color: rgba(148,163,184,0.55);  background: rgba(148,163,184,0.04); }
 .rc-toggled { border-left-color: rgba(251,191,36,0.55);  background: rgba(251,191,36,0.045); }
 
 /* User jobs rows */
@@ -2736,27 +3003,27 @@ async function saveVehicle() {
 .econ-row { display: flex; align-items: center; justify-content: space-between; padding: 9px 16px; border-bottom: 1px solid var(--border); }
 .econ-row:last-child { border-bottom: none; }
 .econ-label { font-size: 12px; color: var(--text-muted); }
-.econ-val { font-size: 13px; font-weight: 700; color: var(--green); }
+.econ-val { font-size: 13px; font-weight: 700; color: var(--text-primary); }
 .econ-plain { color: var(--text-primary) !important; font-weight: 600; }
 .econ-date { font-size: 12px; font-weight: 500; color: var(--text-muted) !important; }
 .econ-input { flex: 1; min-width: 0; margin-left: 12px; }
 .econ-total .econ-val { font-size: 14px; }
 .econ-meta { opacity: 0.75; }
 .econ-divider { height: 1px; background: var(--border); margin: 2px 0; }
-.duty-on  { font-size: 12.5px; font-weight: 700; color: var(--green); }
+.duty-on  { font-size: 12.5px; font-weight: 700; color: var(--text-primary); }
 .duty-off { font-size: 12.5px; font-weight: 700; color: var(--yellow); }
 
 /* Status overview items */
 .status-item { display: flex; align-items: center; justify-content: space-between; }
 .status-label { font-size: 11px; color: var(--text-secondary); }
-.status-good    { font-size: 11px; font-weight: 700; color: var(--green); }
+.status-good    { font-size: 11px; font-weight: 700; color: var(--text-secondary); }
 .status-bad     { font-size: 11px; font-weight: 700; color: var(--red); }
 .status-warn    { font-size: 11px; font-weight: 700; color: var(--yellow); }
 .status-neutral { font-size: 11px; font-weight: 700; color: var(--text-muted); }
 
 /* Money total highlight */
-.money-total { border-top: 1px solid rgba(34,197,94,0.15); padding-top: 6px; }
-.econ-total { background: rgba(34,197,94,0.04); }
+.money-total { border-top: 1px solid var(--border); padding-top: 6px; }
+.econ-total { background: var(--bg-elevated); }
 
 /* Sidebar */
 .sidebar-body { padding: 4px 0; }
@@ -2780,7 +3047,7 @@ async function saveVehicle() {
 .profile-phdr { display: flex; align-items: center; justify-content: space-between; padding: 10px 24px !important; }
 .phdr-topright { display: flex; align-items: center; gap: 12px; }
 .phdr-server-info { display: flex; align-items: center; gap: 7px; }
-.phdr-online-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 6px rgba(34,197,94,0.55); flex-shrink: 0; }
+.phdr-online-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); flex-shrink: 0; }
 .phdr-server-text { font-size: 12.5px; font-weight: 700; color: var(--text-primary); }
 .phdr-server-divider { font-size: 12px; color: var(--border-light); }
 .phdr-server-sub { font-size: 12px; color: var(--text-muted); }
@@ -2788,16 +3055,16 @@ async function saveVehicle() {
 .phdr-icon-btn:hover { border-color: var(--border-light); color: var(--text-primary); background: var(--bg-hover); }
 .phdr-clock { font-size: 12.5px; font-weight: 600; color: var(--text-primary); white-space: nowrap; padding-left: 10px; border-left: 1px solid var(--border); }
 
-/* General tab bottom grid (Recent Changes | Transaction History) */
-.general-bottom-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+
 
 /* Audit Timeline rows */
+.rct-scroll { max-height: 240px; overflow-y: auto; }
 .rct-row { display: grid; grid-template-columns: 10px 140px 1fr auto; align-items: center; gap: 10px; padding: 6px 12px; border-bottom: 1px solid var(--border); }
 .rct-row:last-child { border-bottom: none; }
 .rct-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
-.rct-dot-green  { background: var(--green);   box-shadow: 0 0 5px rgba(34,197,94,0.5); }
-.rct-dot-red    { background: var(--red);     box-shadow: 0 0 5px rgba(248,113,113,0.5); }
-.rct-dot-blue   { background: #60a5fa;        box-shadow: 0 0 5px rgba(96,165,250,0.5); }
+.rct-dot-green  { background: var(--green); }
+.rct-dot-red    { background: var(--red); }
+.rct-dot-blue   { background: #94A3B8; }
 .rct-dot-yellow { background: #fbbf24;        box-shadow: 0 0 5px rgba(251,191,36,0.5); }
 .rct-dot-muted  { background: var(--text-muted); }
 .rct-date { font-size: 11px; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; white-space: nowrap; }
@@ -2805,13 +3072,13 @@ async function saveVehicle() {
 .rct-by { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
 
 /* Transaction History table */
-.tx-table-wrap { max-height: 340px; overflow-y: auto; }
+.tx-table-wrap { max-height: 240px; overflow-y: auto; }
 .tx-row td { padding: 6px 12px; border-bottom: 1px solid var(--border); }
 .tx-row:last-child td { border-bottom: none; }
 .tx-type { font-size: 11.5px; color: var(--text-primary); font-weight: 500; }
 .tx-desc { font-size: 11.5px; color: var(--text-secondary); }
 .tx-amount { font-size: 12px; font-weight: 600; text-align: right; font-family: 'JetBrains Mono', monospace; white-space: nowrap; }
-.tx-pos { color: var(--green); }
+.tx-pos { color: var(--text-primary); }
 .tx-neg { color: var(--red); }
 .tx-date-wrap { display: flex; align-items: center; gap: 6px; }
 .tx-date-abs { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
@@ -2830,18 +3097,18 @@ async function saveVehicle() {
 .tab-search-wrap { position: relative; flex: 1; min-width: 160px; }
 .tab-search-icon { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); width: 13px; height: 13px; color: var(--text-muted); pointer-events: none; }
 .tab-search { width: 100%; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius); padding: 5px 10px 5px 28px; font-size: 12px; color: var(--text-primary); outline: none; box-sizing: border-box; }
-.tab-search:focus { border-color: var(--accent); }
+.tab-search:focus { border-color: rgba(59,130,246,0.5); box-shadow: 0 0 0 3px rgba(59,130,246,0.1); }
 .tab-filters { display: flex; gap: 4px; }
-.tab-filter-btn { padding: 4px 10px; border-radius: var(--radius); font-size: 11px; font-weight: 600; border: 1px solid var(--border); background: transparent; color: var(--text-muted); cursor: pointer; transition: all 0.15s; white-space: nowrap; }
-.tab-filter-btn.active { background: rgba(255,255,255,0.1); color: var(--text-primary); border-color: var(--border-light); }
+.tab-filter-btn { padding: 4px 10px; border-radius: var(--radius); font-size: 11px; font-weight: 600; border: 1px solid var(--border); background: transparent; color: var(--text-muted); cursor: pointer; transition: all 0.15s; white-space: nowrap; width: auto; }
+.tab-filter-btn.active { background: rgba(255,255,255,0.09); color: var(--text-primary); border-color: rgba(255,255,255,0.16); }
 .tab-filter-btn:hover { background: rgba(255,255,255,0.06); color: var(--text-secondary); }
 .tab-count { font-size: 11px; color: var(--text-muted); white-space: nowrap; margin-left: auto; }
 
 /* Audit log table row coloring */
 .rc-table-row { border-left: 3px solid transparent; }
-.rc-table-row.rc-added   { border-left-color: rgba(34,197,94,0.55);   background: rgba(34,197,94,0.025); }
+.rc-table-row.rc-added   { border-left-color: rgba(148,163,184,0.45); background: rgba(148,163,184,0.025); }
 .rc-table-row.rc-removed { border-left-color: rgba(248,113,113,0.55); background: rgba(248,113,113,0.025); }
-.rc-table-row.rc-edited  { border-left-color: rgba(96,165,250,0.55);  background: rgba(96,165,250,0.025); }
+.rc-table-row.rc-edited  { border-left-color: rgba(148,163,184,0.55);  background: rgba(148,163,184,0.025); }
 .rc-table-row.rc-toggled { border-left-color: rgba(251,191,36,0.55);  background: rgba(251,191,36,0.025); }
 
 /* Linked records */
@@ -2852,3 +3119,4 @@ async function saveVehicle() {
 .lr-count { font-size: 13px; font-weight: 700; color: var(--text-primary); }
 
 </style>
+

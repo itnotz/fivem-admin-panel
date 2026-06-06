@@ -6,64 +6,95 @@
     </div>
 
     <div class="page-body">
-      <div class="toolbar">
-        <input v-model="search" type="text" placeholder="Search owner, name or player…" @input="debounce" style="max-width:340px" />
-        <div class="filter-pills">
-          <button v-for="f in FILTERS" :key="f.key" class="pill" :class="{ active: typeFilter === f.key }" @click="setFilter(f.key)">{{ f.label }}</button>
-        </div>
-        <span class="item-count">{{ total.toLocaleString() }} inventories</span>
-      </div>
 
-      <div class="card" style="padding:0">
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Owner</th>
-                <th>Inventory Name</th>
-                <th style="width:70px">Items</th>
-                <th style="width:150px">Last Updated</th>
-                <th style="width:120px"></th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-if="loading">
-                <td colspan="5" style="text-align:center;padding:32px;color:var(--text-muted)">
-                  <div class="loading" style="padding:0"><div class="spinner" />Loading…</div>
-                </td>
-              </tr>
-              <tr v-else-if="!inventories.length">
-                <td colspan="5" class="empty">No inventories found</td>
-              </tr>
-              <tr v-else v-for="inv in inventories" :key="inv.owner + '::' + inv.name" class="data-row">
-                <td>
-                  <div class="owner-cell">
-                    <span :class="'owner-badge ' + ownerBadgeClass(inv.owner)">{{ ownerTypeLabel(inv.owner) }}</span>
-                    <span v-if="inv.player_name" class="player-link" @click="goPlayer(inv.identifier)">{{ inv.player_name }}</span>
-                    <span v-else class="owner-id">{{ inv.owner }}</span>
-                  </div>
-                </td>
-                <td><span class="inv-name">{{ inv.name }}</span></td>
-                <td class="col-num">{{ inv.item_count }}</td>
-                <td class="col-date">{{ formatDate(inv.lastupdated) }}</td>
-                <td>
-                  <div style="display:flex;gap:4px">
-                    <button class="btn btn-ghost btn-sm" @click="openDetail(inv)">Edit Items</button>
-                    <button v-if="isAdmin" class="btn btn-ghost btn-sm" @click="openChangeOwner(inv)" title="Change owner">Owner</button>
-                    <button v-if="isAdmin" class="btn-danger btn-sm" @click="confirmDelete(inv)" title="Delete inventory">×</button>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+      <!-- Search -->
+      <div class="inv-controls">
+        <div class="inv-search-wrap">
+          <svg class="inv-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input class="inv-search-input" v-model="search" placeholder="Search owner, name or player…" @input="debounce" />
         </div>
       </div>
 
-      <div class="pagination">
-        <button :disabled="page <= 1" @click="page--; load()">← Prev</button>
-        <span class="page-info">Page {{ page }} of {{ totalPages }}</span>
-        <button :disabled="page >= totalPages" @click="page++; load()">Next →</button>
+      <!-- Filter chips -->
+      <div class="inv-chips">
+        <button class="inv-chip" :class="{ active: typeFilter === 'all' }" @click="setFilter('all')">
+          All <span class="inv-chip-count">{{ total.toLocaleString() }}</span>
+        </button>
+        <button class="inv-chip inv-chip-purple" :class="{ active: typeFilter === 'player' }" @click="setFilter('player')">
+          <span class="inv-chip-dot inv-dot-purple" /> Players
+        </button>
+        <button class="inv-chip inv-chip-gray" :class="{ active: typeFilter === 'stash' }" @click="setFilter('stash')">
+          <span class="inv-chip-dot inv-dot-gray" /> Stashes
+        </button>
       </div>
+
+      <!-- Table card -->
+      <div class="sec-card" style="padding:0">
+
+        <!-- Table -->
+        <div v-if="loading" class="loading"><div class="spinner"/>Loading…</div>
+        <div v-else-if="!inventories.length" class="inv-empty">No inventories found.</div>
+        <template v-else>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>OWNER</th>
+                  <th>INVENTORY NAME</th>
+                  <th class="col-items">ITEMS</th>
+                  <th class="col-date">LAST UPDATED</th>
+                  <th class="col-actions"></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="inv in inventories" :key="inv.owner + '::' + inv.name" class="inv-row">
+                  <td>
+                    <div class="owner-cell">
+                      <span :class="'owner-badge ' + ownerBadgeClass(inv.owner)">{{ ownerTypeLabel(inv.owner) }}</span>
+                      <span v-if="inv.player_name" class="player-link" @click="goPlayer(inv.identifier)">{{ inv.player_name }}</span>
+                      <span v-else class="owner-id" :title="inv.owner">{{ inv.owner }}</span>
+                    </div>
+                  </td>
+                  <td><span class="inv-name">{{ inv.name }}</span></td>
+                  <td class="col-items"><span class="item-count-badge">{{ inv.item_count }}</span></td>
+                  <td class="col-date">{{ formatDate(inv.lastupdated) }}</td>
+                  <td>
+                    <div class="row-actions">
+                      <button class="row-action-btn" @click="openDetail(inv)" title="Edit Items">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                      </button>
+                      <button v-if="isAdmin" class="row-action-btn" @click="openChangeOwner(inv)" title="Change Owner">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                      </button>
+                      <button v-if="isAdmin" class="row-action-btn row-action-danger" @click="confirmDelete(inv)" title="Delete Inventory">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Pagination -->
+          <div class="inv-pagination">
+            <span class="inv-page-info">Showing {{ (page - 1) * limit + 1 }} to {{ Math.min(page * limit, total) }} of {{ total }} inventories</span>
+            <div class="inv-page-controls">
+              <button class="inv-page-btn" :disabled="page <= 1" @click="page--; load()">‹</button>
+              <button v-for="p in visiblePages" :key="p" class="inv-page-btn" :class="{ active: p === page }" @click="page = p; load()">{{ p }}</button>
+              <button class="inv-page-btn" :disabled="page >= totalPages" @click="page++; load()">›</button>
+            </div>
+            <div class="inv-perpage">
+              <select v-model.number="limit" class="inv-sort-select" style="font-size:11px;padding:4px 6px" @change="page=1; load()">
+                <option :value="25">25 / page</option>
+                <option :value="50">50 / page</option>
+                <option :value="100">100 / page</option>
+              </select>
+            </div>
+          </div>
+        </template>
+
+      </div><!-- /.sec-card -->
     </div>
 
     <!-- Inventory Detail Modal -->
@@ -296,15 +327,16 @@ import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from 'axios'
 import { useAuth } from '../context/useAuth.js'
+import { usePerms } from '../context/usePerms.js'
 
 const router = useRouter()
 const { user } = useAuth()
-const isAdmin = computed(() => user.value?.role === 'admin' || user.value?.role === 'management')
+const { canEdit: isAdmin } = usePerms()
 
 const inventories = ref([])
 const total = ref(0)
 const page = ref(1)
-const limit = 50
+const limit = ref(50)
 const loading = ref(true)
 const search = ref('')
 const typeFilter = ref('all')
@@ -315,7 +347,15 @@ const FILTERS = [
   { key: 'stash',  label: 'Stashes' },
 ]
 
-const totalPages = computed(() => Math.max(1, Math.ceil(total.value / limit)))
+const totalPages = computed(() => Math.max(1, Math.ceil(total.value / limit.value)))
+const visiblePages = computed(() => {
+  const total = totalPages.value
+  const cur = page.value
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1)
+  const pages = new Set([1, total, cur])
+  for (let i = cur - 1; i <= cur + 1; i++) if (i > 0 && i <= total) pages.add(i)
+  return [...pages].sort((a, b) => a - b)
+})
 
 const detailModal = ref(null)
 const detailTab = ref('items')
@@ -381,7 +421,7 @@ function debounce() {
 async function load() {
   loading.value = true
   try {
-    const { data } = await axios.get('/api/inventory', { params: { page: page.value, limit, search: search.value } })
+    const { data } = await axios.get('/api/inventory', { params: { page: page.value, limit: limit.value, search: search.value } })
     let list = data.inventories || []
     if (typeFilter.value === 'player') list = list.filter(i => /^char\d+:/.test(i.owner))
     else if (typeFilter.value === 'stash') list = list.filter(i => !/^char\d+:/.test(i.owner))
@@ -572,18 +612,52 @@ load()
 </script>
 
 <style scoped>
-.toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
-.filter-pills { display: flex; gap: 6px; }
-.pill { padding: 4px 12px; border-radius: 20px; border: 1px solid var(--border); background: transparent; color: var(--text-muted); font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s; }
-.pill:hover { color: var(--text-primary); border-color: var(--border-light); }
-.pill.active { background: var(--bg-elevated); color: var(--text-primary); border-color: var(--border-light); }
-.item-count { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+/* ── Controls row ── */
+.inv-controls { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.inv-search-wrap { position: relative; flex: 1; }
+.inv-search-icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
+.inv-search-input { width: 100%; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius); padding: 9px 13px 9px 34px; color: var(--text-primary); font-size: 13px; font-family: inherit; outline: none; transition: border-color 0.15s; box-sizing: border-box; }
+.inv-search-input:focus { border-color: var(--accent); }
+.inv-search-input::placeholder { color: var(--text-muted); }
+
+/* ── Filter chips ── */
+.inv-chips { display: flex; align-items: center; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+.inv-chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: 500; border: 1px solid var(--border); background: transparent; color: var(--text-secondary); cursor: pointer; transition: all 0.15s; white-space: nowrap; }
+.inv-chip:hover { border-color: var(--border-light); color: var(--text-primary); background: rgba(255,255,255,0.05); }
+.inv-chip.active { background: rgba(255,255,255,0.09); color: var(--text-primary); border-color: rgba(255,255,255,0.16); font-weight: 600; }
+.inv-chip-count { font-size: 11px; font-weight: 700; opacity: 0.7; }
+.inv-chip-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.inv-dot-purple { background: #818cf8; }
+.inv-dot-gray   { background: var(--text-muted); }
+.inv-chip-purple.active { background: rgba(99,102,241,0.1); border-color: rgba(99,102,241,0.3); color: #818cf8; }
+.inv-chip-gray.active   { background: rgba(255,255,255,0.08); border-color: var(--border-light); color: var(--text-primary); }
+
+/* ── Card + table ── */
+.sec-card { background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+.inv-empty { padding: 48px; text-align: center; color: var(--text-muted); font-size: 13px; }
+.col-items { width: 70px; text-align: right; padding-right: 12px !important; }
+.col-actions { width: 110px; }
+.row-actions { display: flex; gap: 5px; align-items: center; }
+.row-action-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--border); background: var(--bg-elevated); color: var(--text-muted); cursor: pointer; transition: all 0.15s; }
+.row-action-btn:hover { background: rgba(255,255,255,0.06); color: var(--text-primary); border-color: rgba(255,255,255,0.12); }
+.row-action-danger:hover { background: var(--red-dim); color: var(--red); border-color: rgba(248,113,113,0.3); }
+
+/* ── Pagination ── */
+.inv-pagination { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--border); }
+.inv-page-info { font-size: 11px; color: var(--text-muted); }
+.inv-page-controls { display: flex; gap: 3px; margin-left: auto; }
+.inv-page-btn { background: transparent; border: 1px solid var(--border); color: var(--text-muted); border-radius: var(--radius); padding: 3px 8px; font-size: 12px; cursor: pointer; transition: all 0.15s; }
+.inv-page-btn:hover:not(:disabled) { background: var(--bg-hover); color: var(--text-primary); }
+.inv-page-btn.active { background: var(--bg-active); color: var(--text-primary); border-color: var(--border-strong); }
+.inv-page-btn:disabled { opacity: 0.3; cursor: default; }
+.inv-perpage { margin-left: 8px; }
+.inv-sort-select { background: var(--bg-elevated); border: 1px solid var(--border); color: var(--text-secondary); border-radius: var(--radius); outline: none; cursor: pointer; }
 
 .col-num { color: var(--text-secondary); font-family: 'JetBrains Mono', monospace; font-size: 12.5px; text-align: right; padding-right: 12px !important; }
 .col-date { font-size: 12px; color: var(--text-muted); }
 .col-meta { max-width: 200px; }
 
-.data-row:hover { background: rgba(255,255,255,0.03); }
+.data-row:hover { background: var(--bg-hover); }
 
 .owner-cell { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 .owner-badge { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 10px; white-space: nowrap; flex-shrink: 0; }
@@ -620,17 +694,18 @@ load()
 .json-meta { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; font-size: 12px; color: var(--text-muted); }
 .json-error-label { color: var(--red); font-weight: 600; }
 .json-textarea { font-family: 'JetBrains Mono', monospace !important; font-size: 12px !important; min-height: 360px; resize: vertical; line-height: 1.6; width: 100%; background: var(--bg-elevated); border: 1px solid var(--border-light); color: var(--text-primary); border-radius: var(--radius); padding: 10px 12px; outline: none; transition: border-color 0.15s; }
-.json-textarea:focus { border-color: rgba(255,255,255,0.3); }
+.json-textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
 .json-error { border-color: var(--red) !important; }
 
 textarea { background: var(--bg-elevated); border: 1px solid var(--border-light); color: var(--text-primary); border-radius: var(--radius); padding: 8px 10px; font-family: inherit; outline: none; width: 100%; transition: border-color 0.15s; }
-textarea:focus { border-color: rgba(255,255,255,0.3); }
+textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
 
 .error-msg { color: var(--red); font-size: 12px; margin-top: 8px; padding: 8px 12px; background: var(--red-dim); border-radius: var(--radius); border: 1px solid rgba(248,113,113,0.2); }
 
 .toast { position: fixed; bottom: 24px; right: 24px; z-index: 2000; padding: 12px 20px; border-radius: var(--radius); font-size: 13px; font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,0.5); pointer-events: none; }
-.toast-success { background: var(--bg-elevated); border: 1px solid var(--green); color: var(--green); }
+.toast-success { background: var(--bg-elevated); border: 1px solid var(--border-strong); color: var(--text-primary); }
 .toast-error   { background: var(--bg-elevated); border: 1px solid var(--red);   color: var(--red); }
 .toast-enter-active, .toast-leave-active { transition: all 0.2s; }
 .toast-enter-from, .toast-leave-to { opacity: 0; transform: translateY(8px); }
 </style>
+

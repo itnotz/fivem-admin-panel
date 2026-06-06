@@ -126,25 +126,31 @@
   --radius-2xl: 28px;
 }
 
-/* ── Reset / base ───────────────────────────────────────────────── */
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+/* ── Reset / base ───────────────────────────────────────────────────
+   MUST live inside @layer base. Tailwind v4 puts utilities in
+   @layer utilities; an UNLAYERED reset like `* { margin:0; padding:0 }`
+   beats every layer and would silently zero out px-*, mx-auto, etc.
+   Layering this keeps the reset but lets utilities win. ── */
+@layer base {
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-html, body, #root { height: 100%; }
+  html, body, #root { height: 100%; }
 
-body {
-  font-family: var(--font-sans);
-  background: var(--canvas);
-  color: var(--ink);
-  font-size: 14px;
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
+  body {
+    font-family: var(--font-sans);
+    background: var(--canvas);
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection { background: var(--accent-soft); color: var(--ink); }
+
+  button { font-family: inherit; }
 }
-
-::selection { background: var(--accent-soft); color: var(--ink); }
-
-button { font-family: inherit; }
 
 /* Tabular numerals everywhere money/ids appear */
 .tnum { font-variant-numeric: tabular-nums; }

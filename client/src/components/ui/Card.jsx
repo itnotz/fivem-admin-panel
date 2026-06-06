@@ -44,6 +44,8 @@ const TILE = {
   success: ['--green-soft',  '--green'],
   danger:  ['--red-soft',    '--red'],
   warning: ['--amber-soft',  '--amber'],
+  purple:  ['--purple-soft', '--purple'],
+  pink:    ['--pink-soft',   '--pink'],
   neutral: ['--hover',       '--ink-2'],
 }
 const TILE_SIZE = { sm: 'size-8', md: 'size-9', lg: 'size-11' }

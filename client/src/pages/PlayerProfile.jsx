@@ -4,6 +4,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft, Copy, Ban, Trash2, Pencil, Check, X, Star, Plus,
   User, Package, Car, Smartphone, Home, Flag, Receipt, ScrollText, Fingerprint,
+  Wallet, Clock, Users, Activity, Calendar, Ruler, Phone, MapPin, Briefcase,
+  Landmark, Coins, Skull, ShieldCheck, CircleUser, Award, Banknote,
 } from 'lucide-react'
 import api, { errMsg } from '../lib/api.js'
 import { usePermissions } from '../hooks/usePermissions.js'
@@ -12,7 +14,7 @@ import { money, num, dateTime, dateOnly, relativeTime, initials, titleCase } fro
 import { formatItemName, isWeapon, calcWeight } from '../lib/items.js'
 import {
   Card, CardHeader, CardBody, Button, IconButton, Badge, Avatar, Tabs, DataTable,
-  RowActions, Loading, ErrorState, EmptyState, Input, Field, Modal, ConfirmDialog, Tooltip,
+  RowActions, Loading, ErrorState, EmptyState, Input, Field, Modal, ConfirmDialog, Tooltip, IconTile,
 } from '../components/ui/index.js'
 import { cn } from '../lib/cn.js'
 
@@ -83,22 +85,26 @@ export default function PlayerProfile() {
       )}
 
       {/* Header */}
-      <Card className="p-5 mb-5">
-        <div className="flex flex-wrap items-center gap-4">
-          <Avatar name={fullName} src={p.photoId || undefined} size="xl" />
+      <Card className="relative overflow-hidden p-5 mb-5">
+        <span aria-hidden className="pointer-events-none absolute -top-20 -left-12 size-56 rounded-full blur-3xl opacity-[0.16]" style={{ background: 'var(--accent)' }} />
+        <span aria-hidden className="pointer-events-none absolute -top-16 right-10 size-48 rounded-full blur-3xl opacity-[0.08]" style={{ background: 'var(--purple)' }} />
+        <div className="relative flex flex-wrap items-center gap-4">
+          <span className="rounded-full p-0.5 ring-2 ring-[var(--accent-ring)] shrink-0">
+            <Avatar name={fullName} src={p.photoId || undefined} size="xl" />
+          </span>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <h1 className="text-[20px] font-bold tracking-tight text-ink">{fullName}</h1>
-              {activeFlags.length > 0 && <Badge tone="danger">Flagged</Badge>}
-              {p.disabled ? <Badge tone="neutral">Disabled</Badge> : null}
+              {activeFlags.length > 0 && <Badge tone="danger" dot>Flagged</Badge>}
+              {p.disabled ? <Badge tone="neutral">Disabled</Badge> : <Badge tone="success" dot>Active</Badge>}
             </div>
             <button onClick={() => copy(id)} className="group inline-flex items-center gap-1.5 text-[12px] text-ink-3 mono mt-1 hover:text-ink">
               {id} <Copy className="size-3 opacity-0 group-hover:opacity-100" />
             </button>
             <div className="flex flex-wrap items-center gap-2 mt-2.5">
-              <Badge tone="neutral">{titleCase(p.job || 'unemployed')} · Grade {p.job_grade ?? 0}</Badge>
-              {(p.group || p.group_name) && <Badge tone="neutral">{titleCase(p.group || p.group_name)}</Badge>}
-              {(p.address || p.last_property) && <Badge tone="neutral">{p.address || p.last_property}</Badge>}
+              <Badge tone="accent"><Briefcase className="size-3" />{titleCase(p.job || 'unemployed')} · Grade {p.job_grade ?? 0}</Badge>
+              {(p.group || p.group_name) && <Badge tone="purple"><Users className="size-3" />{titleCase(p.group || p.group_name)}</Badge>}
+              {(p.address || p.last_property) && <Badge tone="neutral"><MapPin className="size-3" />{p.address || p.last_property}</Badge>}
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -111,12 +117,14 @@ export default function PlayerProfile() {
 
       {/* Status strip */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-5">
-        <Strip label="Status" value={p.disabled ? 'Disabled' : activeFlags.length ? 'Flagged' : 'Active'} tone={p.disabled ? 'neutral' : activeFlags.length ? 'danger' : 'success'} />
-        <Strip label="Net Worth" value={money(netWorth)} />
-        <Strip label="Last Seen" value={relativeTime(p.last_seen)} />
-        <Strip label="Linked Chars" value={sm.siblingCount ?? '—'} />
-        <Strip label="Inventory" value={num((p.inventory || []).length)} />
-        <Strip label="Flags" value={num(flags.length)} tone={activeFlags.length ? 'warning' : 'neutral'} />
+        <StatTile icon={p.disabled ? Ban : activeFlags.length ? Flag : ShieldCheck} label="Status"
+          value={p.disabled ? 'Disabled' : activeFlags.length ? 'Flagged' : 'Active'}
+          tone={p.disabled ? 'neutral' : activeFlags.length ? 'danger' : 'success'} valueClass={p.disabled ? 'text-ink' : activeFlags.length ? 'text-danger' : 'text-success'} />
+        <StatTile icon={Wallet} label="Net Worth" value={money(netWorth)} tone="success" valueClass="text-success tnum" />
+        <StatTile icon={Clock} label="Last Seen" value={relativeTime(p.last_seen)} tone="accent" />
+        <StatTile icon={Users} label="Linked Chars" value={sm.siblingCount ?? '—'} tone="purple" />
+        <StatTile icon={Package} label="Inventory" value={num((p.inventory || []).length)} tone="warning" />
+        <StatTile icon={Flag} label="Flags" value={num(flags.length)} tone={activeFlags.length ? 'danger' : 'neutral'} valueClass={activeFlags.length ? 'text-danger tnum' : 'text-ink tnum'} />
       </div>
 
       <Tabs tabs={tabs} value={tab} onChange={setTab} className="mb-5" />
@@ -138,12 +146,17 @@ export default function PlayerProfile() {
   )
 }
 
-function Strip({ label, value, tone = 'neutral' }) {
-  const color = { success: 'text-success', danger: 'text-danger', warning: 'text-warning', neutral: 'text-ink' }[tone]
+const WASH_VAR = { accent: '--accent', success: '--green', danger: '--red', warning: '--amber', purple: '--purple', pink: '--pink', neutral: null }
+function StatTile({ icon, label, value, tone = 'accent', valueClass }) {
+  const wash = WASH_VAR[tone]
   return (
-    <div className="rounded-2xl border border-line bg-surface p-3.5">
-      <div className="text-[10.5px] font-bold uppercase tracking-wide text-ink-3">{label}</div>
-      <div className={cn('text-[16px] font-bold mt-1 truncate', color)}>{value}</div>
+    <div className="card rounded-2xl p-3.5 relative overflow-hidden group transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-lg">
+      {wash && <span aria-hidden className="pointer-events-none absolute -top-8 -right-8 size-24 rounded-full opacity-[0.12] blur-2xl transition-opacity duration-300 group-hover:opacity-20" style={{ background: `var(${wash})` }} />}
+      <div className="relative flex items-center gap-2.5 mb-2.5">
+        <IconTile icon={icon} tone={tone} size="sm" />
+        <span className="text-[10.5px] font-bold uppercase tracking-wide text-ink-3 truncate">{label}</span>
+      </div>
+      <div className={cn('relative text-[18px] font-bold truncate leading-none', valueClass || 'text-ink')}>{value}</div>
     </div>
   )
 }
@@ -171,20 +184,23 @@ function GeneralTab({ p, accounts, netWorth, canEdit, id, onSaved }) {
   const startMoney = () => { setMoneyForm({ ...accounts }); setEditMoney(true) }
 
   const charFields = [
-    ['firstname', 'First Name'], ['lastname', 'Last Name'], ['dateofbirth', 'Date of Birth'],
-    ['sex', 'Sex'], ['height', 'Height'], ['phone_number', 'Phone'], ['last_property', 'Last Property'],
+    ['firstname', 'First Name', User], ['lastname', 'Last Name', User], ['dateofbirth', 'Date of Birth', Calendar],
+    ['sex', 'Sex', CircleUser], ['height', 'Height', Ruler], ['phone_number', 'Phone', Phone], ['last_property', 'Last Property', Home],
   ]
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
       <Card className="p-0">
-        <CardHeader title="Character Details" aside={canEdit && (editChar
+        <CardHeader icon={User} title="Character Details" aside={canEdit && (editChar
           ? <div className="flex gap-1.5"><IconButton size="sm" onClick={() => saveChar.mutate(charForm)} aria-label="Save"><Check className="size-4 text-success" /></IconButton><IconButton size="sm" onClick={() => setEditChar(false)} aria-label="Cancel"><X className="size-4" /></IconButton></div>
           : <IconButton size="sm" onClick={startChar} aria-label="Edit"><Pencil className="size-4" /></IconButton>)} />
         <CardBody className="grid grid-cols-2 gap-3">
-          {charFields.map(([k, label]) => (
-            <div key={k} className="rounded-xl border border-line p-3">
-              <div className="text-[10px] font-bold uppercase tracking-wide text-ink-3 mb-1">{label}</div>
+          {charFields.map(([k, label, Icon]) => (
+            <div key={k} className="rounded-xl border border-line bg-surface/40 p-3 transition-colors hover:border-line-strong">
+              <div className="flex items-center gap-1.5 mb-1.5">
+                <Icon className="size-3.5 text-accent shrink-0" />
+                <span className="text-[10px] font-bold uppercase tracking-wide text-ink-3">{label}</span>
+              </div>
               {editChar
                 ? <Input value={charForm[k] ?? ''} onChange={(e) => setCharForm({ ...charForm, [k]: e.target.value })} className="h-8 text-[13px]" />
                 : <div className="text-[13.5px] font-semibold text-ink truncate">{p[k] || '—'}</div>}
@@ -195,41 +211,60 @@ function GeneralTab({ p, accounts, netWorth, canEdit, id, onSaved }) {
 
       <div className="flex flex-col gap-5">
         <Card className="p-0">
-          <CardHeader title="Money & Economy" aside={canEdit && (editMoney
+          <CardHeader icon={Wallet} tone="success" title="Money & Economy" aside={canEdit && (editMoney
             ? <div className="flex gap-1.5"><IconButton size="sm" onClick={() => saveMoney.mutate(Object.fromEntries(Object.entries(moneyForm).map(([k, v]) => [k, Number(v) || 0])))} aria-label="Save"><Check className="size-4 text-success" /></IconButton><IconButton size="sm" onClick={() => setEditMoney(false)} aria-label="Cancel"><X className="size-4" /></IconButton></div>
             : <IconButton size="sm" onClick={startMoney} aria-label="Edit"><Pencil className="size-4" /></IconButton>)} />
-          <CardBody className="flex flex-col gap-2.5">
-            {Object.entries(accounts).map(([k, v]) => (
-              <div key={k} className="flex items-center justify-between">
-                <span className="text-[13px] text-ink-2 capitalize">{k.replace(/_/g, ' ')}</span>
-                {editMoney
-                  ? <Input type="number" value={moneyForm[k] ?? 0} onChange={(e) => setMoneyForm({ ...moneyForm, [k]: e.target.value })} className="h-8 w-36 text-right text-[13px]" />
-                  : <span className="text-[13.5px] font-semibold text-ink tnum">{money(v)}</span>}
-              </div>
-            ))}
+          <CardBody className="flex flex-col gap-2">
+            {Object.entries(accounts).map(([k, v]) => {
+              const a = accountMeta(k)
+              return (
+                <div key={k} className="flex items-center gap-3 rounded-xl px-2 py-1.5 -mx-1 hover:bg-hover transition-colors">
+                  <IconTile icon={a.icon} tone={a.tone} size="sm" />
+                  <span className="text-[13px] text-ink-2 capitalize flex-1">{k.replace(/_/g, ' ')}</span>
+                  {editMoney
+                    ? <Input type="number" value={moneyForm[k] ?? 0} onChange={(e) => setMoneyForm({ ...moneyForm, [k]: e.target.value })} className="h-8 w-36 text-right text-[13px]" />
+                    : <span className="text-[13.5px] font-semibold text-ink tnum">{money(v)}</span>}
+                </div>
+              )
+            })}
             <div className="h-px bg-line my-1" />
-            <div className="flex items-center justify-between">
-              <span className="text-[13px] font-semibold text-ink">Net Worth</span>
-              <span className="text-[15px] font-bold text-success tnum">{money(netWorth)}</span>
+            <div className="flex items-center gap-3 rounded-xl px-2 py-1.5 -mx-1">
+              <IconTile icon={Coins} tone="success" size="sm" />
+              <span className="text-[13px] font-semibold text-ink flex-1">Net Worth</span>
+              <span className="text-[16px] font-bold text-success tnum">{money(netWorth)}</span>
             </div>
           </CardBody>
         </Card>
 
         <Card className="p-0">
-          <CardHeader title="Job & Group" />
-          <CardBody className="flex flex-col gap-3">
-            <Row label="Job" value={titleCase(p.job || 'unemployed')} />
-            <Row label="Grade" value={p.job_grade ?? 0} />
-            <Row label="Group" value={titleCase(p.group || p.group_name || 'user')} />
+          <CardHeader icon={Briefcase} title="Job & Group" />
+          <CardBody className="flex flex-col gap-1">
+            <Row icon={Briefcase} tone="accent" label="Job" value={titleCase(p.job || 'unemployed')} />
+            <Row icon={Award} tone="warning" label="Grade" value={p.job_grade ?? 0} />
+            <Row icon={Users} tone="purple" label="Group" value={titleCase(p.group || p.group_name || 'user')} />
           </CardBody>
         </Card>
       </div>
     </div>
   )
 }
-const Row = ({ label, value }) => (
-  <div className="flex items-center justify-between"><span className="text-[13px] text-ink-2">{label}</span><span className="text-[13.5px] font-semibold text-ink">{value}</span></div>
+const Row = ({ icon, tone = 'accent', label, value }) => (
+  <div className="flex items-center gap-3 rounded-xl px-2 py-1.5 -mx-1 hover:bg-hover transition-colors">
+    {icon && <IconTile icon={icon} tone={tone} size="sm" />}
+    <span className="text-[13px] text-ink-2 flex-1">{label}</span>
+    <span className="text-[13.5px] font-semibold text-ink">{value}</span>
+  </div>
 )
+
+// Map an economy account key to a meaningful icon + colour.
+function accountMeta(key) {
+  const k = (key || '').toLowerCase()
+  if (k.includes('bank')) return { icon: Landmark, tone: 'accent' }
+  if (k.includes('black')) return { icon: Skull, tone: 'danger' }
+  if (k.includes('crypto')) return { icon: Coins, tone: 'warning' }
+  if (k.includes('money') || k.includes('cash')) return { icon: Banknote, tone: 'success' }
+  return { icon: Coins, tone: 'neutral' }
+}
 
 /* ── Inventory ── */
 function InventoryTab({ p, canEdit, id, onSaved }) {

@@ -4,12 +4,12 @@ import {
   Users, Car, Home, Smartphone, Flag, AlertTriangle, FileText,
   Database, ScanSearch, ChevronRight, Activity, TrendingUp, Clock,
   PieChart, ShieldAlert, HeartPulse, Trophy, History, Compass,
-  CalendarClock, UserPlus,
+  CalendarClock, UserPlus, Radio,
 } from 'lucide-react'
 import api from '../lib/api.js'
 import { useAuth } from '../providers/AuthProvider.jsx'
 import { AmbientCanvas } from '../components/shell/AmbientCanvas.jsx'
-import { StatCard, Card, CardHeader, CardBody, Badge, Avatar, Loading, IconTile } from '../components/ui/index.js'
+import { StatCard, Card, CardHeader, CardBody, Badge, Avatar, Loading, IconTile, AnimatedList } from '../components/ui/index.js'
 import { Sparkline, MiniBars, Donut } from '../components/ui/charts.jsx'
 import { money, num, relativeTime, duration } from '../lib/format.js'
 
@@ -22,6 +22,7 @@ export default function Dashboard() {
   const { user } = useAuth()
   const { data: sum, isLoading } = useQuery({ queryKey: ['dash-summary'], queryFn: () => api.get('/dashboard/summary').then((r) => r.data) })
   const { data: rep } = useQuery({ queryKey: ['dash-reports'], queryFn: () => api.get('/dashboard/report-widgets').then((r) => r.data) })
+  const { data: feed = [] } = useQuery({ queryKey: ['notifications'], queryFn: () => api.get('/notifications').then((r) => r.data), refetchInterval: 60_000 })
 
   if (isLoading) return <Loading label="Loading dashboard" />
   const c = sum?.counts || {}
@@ -168,6 +169,19 @@ export default function Dashboard() {
         {/* Right sidebar */}
         <div className="flex flex-col gap-5">
           <Card className="p-0">
+            <CardHeader icon={Radio} title="Live Activity" subtitle="Latest broadcasts" aside={<Badge tone="accent" dot>Live</Badge>} />
+            <CardBody>
+              {feed.length === 0 ? (
+                <div className="text-[13px] text-ink-3 py-2">No recent activity.</div>
+              ) : (
+                <AnimatedList delay={700}>
+                  {feed.slice(0, 6).map((n) => <ActivityItem key={n.id} n={n} />)}
+                </AnimatedList>
+              )}
+            </CardBody>
+          </Card>
+
+          <Card className="p-0">
             <CardHeader icon={CalendarClock} title="Today at a Glance" />
             <CardBody className="flex flex-col gap-3">
               <Glance icon={UserPlus} label="New Characters" value={sum?.glance?.newChars} />
@@ -242,6 +256,20 @@ export default function Dashboard() {
           </div>
         </CardBody>
       </Card>
+    </div>
+  )
+}
+
+const FEED_DOT = { info: 'bg-accent', warning: 'bg-warning', urgent: 'bg-danger' }
+function ActivityItem({ n }) {
+  return (
+    <div className="w-full flex items-start gap-2.5 rounded-xl border border-line bg-surface/50 px-3 py-2.5">
+      <span className={`mt-1.5 size-1.5 rounded-full shrink-0 ${FEED_DOT[n.priority] || 'bg-ink-3'}`} />
+      <span className="min-w-0 flex-1">
+        <span className="block text-[12.5px] font-semibold text-ink truncate">{n.title}</span>
+        <span className="block text-[12px] text-ink-3 line-clamp-1">{n.message}</span>
+        <span className="block text-[11px] text-ink-3 mt-0.5">{relativeTime(n.created_at)}</span>
+      </span>
     </div>
   )
 }

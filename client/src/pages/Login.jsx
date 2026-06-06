@@ -3,8 +3,10 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { User, Lock, Eye, EyeOff, ArrowRight, ShieldCheck } from 'lucide-react'
 import { useAuth } from '../providers/AuthProvider.jsx'
-import { AmbientCanvas } from '../components/shell/AmbientCanvas.jsx'
+import { Particles, ScrollVelocityContainer, ScrollVelocityRow } from '../components/ui/index.js'
 import { errMsg } from '../lib/api.js'
+
+const TICKER = ['Secure Access', 'All Actions Audited', 'Encrypted Session', 'Apollo Networks', 'Staff Operations Panel']
 
 const DISCORD_ERRORS = {
   not_linked: 'Discord account not linked. Link it in Access Control.',
@@ -56,7 +58,28 @@ export default function Login() {
 
   return (
     <div className="relative min-h-screen grid place-items-center overflow-hidden bg-canvas px-4">
-      <AmbientCanvas variant="login" />
+      {/* Ambient glow + interactive particle field */}
+      <div
+        aria-hidden
+        className="absolute inset-0"
+        style={{
+          background:
+            'radial-gradient(70% 60% at 50% 30%, var(--accent-soft) 0%, transparent 65%),' +
+            'radial-gradient(50% 50% at 85% 80%, var(--purple-soft) 0%, transparent 60%)',
+        }}
+      />
+      <Particles className="absolute inset-0" quantity={110} ease={70} size={0.5} staticity={40} />
+
+      {/* Faint security ticker marquee */}
+      <div aria-hidden className="pointer-events-none absolute bottom-0 inset-x-0 pb-6 opacity-[0.18]">
+        <ScrollVelocityContainer>
+          <ScrollVelocityRow baseVelocity={4} direction={1} className="text-[12px] font-semibold uppercase tracking-[0.35em] text-ink-2">
+            {TICKER.map((t) => (
+              <span key={t} className="mx-6 inline-flex items-center gap-6">{t}<span className="size-1 rounded-full bg-accent" /></span>
+            ))}
+          </ScrollVelocityRow>
+        </ScrollVelocityContainer>
+      </div>
 
       <motion.div
         initial={{ opacity: 0, y: 16, scale: 0.98 }}

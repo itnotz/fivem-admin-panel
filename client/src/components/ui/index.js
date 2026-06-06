@@ -13,3 +13,6 @@ export { Dropdown, DropdownItem, DropdownLabel, DropdownSeparator } from './Drop
 export { Modal, Sheet, ConfirmDialog } from './Modal.jsx'
 export { DataTable, RowActions } from './DataTable.jsx'
 export { PageHeader } from './PageHeader.jsx'
+export { AnimatedList, AnimatedListItem } from './AnimatedList.jsx'
+export { Particles } from './Particles.jsx'
+export { ScrollVelocityContainer, ScrollVelocityRow } from './ScrollVelocity.jsx'

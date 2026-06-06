@@ -1,0 +1,217 @@
+const express = require('express');
+const jwt = require('jsonwebtoken');
+const axios = require('axios');
+const rateLimit = require('express-rate-limit');
+const {
+  validateUser, findByDiscordId,
+  listUsers, createUser, updateUser, deleteUser,
+  toggleDisable, unlockUser, linkDiscord, unlinkDiscord,
+} = require('../users');
+const { authMiddleware, managementOnly, logDirect } = require('../middleware');
+require('dotenv').config();
+
+const router = express.Router();
+
+// ── Rate limiter: 10 attempts per IP per 15 min on login ──
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req, res) => {
+    res.status(429).json({ error: 'Too many login attempts. Try again in 15 minutes.' });
+  },
+});
+
+// ── POST /api/auth/login ──
+router.post('/login', loginLimiter, async (req, res) => {
+  const { username, password } = req.body;
+  if (!username || !password)
+    return res.status(400).json({ error: 'Username and password required' });
+
+  const result = await validateUser(username, password);
+
+  if (result.error === 'disabled') {
+    logDirect(username, 'Failed login — account disabled', null, {}, req.ip);
+    return res.status(403).json({ error: 'This account has been disabled. Contact management.' });
+  }
+
+  if (result.error === 'locked') {
+    const mins = Math.ceil((new Date(result.until) - Date.now()) / 60000);
+    logDirect(username, 'Failed login — account locked', null, { until: result.until }, req.ip);
+    return res.status(429).json({
+      error: `Account locked after too many failed attempts. Try again in ${mins} minute${mins !== 1 ? 's' : ''}.`,
+    });
+  }
+
+  if (result.error === 'invalid') {
+    logDirect(username, 'Failed login — invalid credentials', null, { attemptsLeft: result.attemptsLeft }, req.ip);
+    const warn = result.attemptsLeft !== undefined && result.attemptsLeft <= 2
+      ? ` ${result.attemptsLeft} attempt${result.attemptsLeft !== 1 ? 's' : ''} left before lockout.`
+      : '';
+    return res.status(401).json({ error: `Invalid username or password.${warn}` });
+  }
+
+  const { user } = result;
+  const token = jwt.sign(
+    { id: user.id, username: user.username, role: user.role },
+    process.env.JWT_SECRET,
+    { expiresIn: '12h' }
+  );
+  logDirect(user.username, 'Staff login', null, { role: user.role }, req.ip);
+  res.json({ token, user });
+});
+
+// ── GET /api/auth/me ──
+router.get('/me', authMiddleware, (req, res) => res.json({ user: req.user }));
+
+// ── GET /api/auth/staff ──
+router.get('/staff', authMiddleware, managementOnly, (req, res) => res.json(listUsers()));
+
+// ── POST /api/auth/staff — create account ──
+router.post('/staff', authMiddleware, managementOnly, async (req, res) => {
+  const { username, password, role } = req.body;
+  if (!username || !password) return res.status(400).json({ error: 'Username and password required' });
+  if (!['admin', 'management', 'viewer'].includes(role)) return res.status(400).json({ error: 'Invalid role' });
+  try {
+    const user = await createUser(username, password, role);
+    res.json(user);
+  } catch (err) { res.status(400).json({ error: err.message }); }
+});
+
+// ── PUT /api/auth/staff/:id — update role ──
+router.put('/staff/:id', authMiddleware, managementOnly, async (req, res) => {
+  const { role } = req.body;
+  if (!['admin', 'management', 'viewer'].includes(role)) return res.status(400).json({ error: 'Invalid role' });
+  try { res.json(updateUser(req.params.id, { role })); }
+  catch (err) { res.status(400).json({ error: err.message }); }
+});
+
+// ── PATCH /api/auth/staff/:id/disable — toggle disabled ──
+router.patch('/staff/:id/disable', authMiddleware, managementOnly, (req, res) => {
+  try {
+    const user = toggleDisable(req.params.id);
+    logDirect(req.user?.username, user.disabled ? 'Disabled staff account' : 'Enabled staff account', user.username, {}, req.ip);
+    res.json(user);
+  } catch (err) { res.status(400).json({ error: err.message }); }
+});
+
+// ── PATCH /api/auth/staff/:id/unlock — clear lockout ──
+router.patch('/staff/:id/unlock', authMiddleware, managementOnly, (req, res) => {
+  try {
+    const user = unlockUser(req.params.id);
+    logDirect(req.user?.username, 'Unlocked staff account', user.username, {}, req.ip);
+    res.json(user);
+  } catch (err) { res.status(400).json({ error: err.message }); }
+});
+
+// ── POST /api/auth/staff/:id/discord — link Discord ID ──
+router.post('/staff/:id/discord', authMiddleware, managementOnly, (req, res) => {
+  const { discordId, discordUsername } = req.body;
+  if (!discordId) return res.status(400).json({ error: 'discordId required' });
+  try {
+    const user = linkDiscord(req.params.id, String(discordId), discordUsername || discordId);
+    logDirect(req.user?.username, 'Linked Discord account', user.username, { discordUsername: user.discordUsername }, req.ip);
+    res.json(user);
+  } catch (err) { res.status(400).json({ error: err.message }); }
+});
+
+// ── DELETE /api/auth/staff/:id/discord — unlink Discord ──
+router.delete('/staff/:id/discord', authMiddleware, managementOnly, (req, res) => {
+  try {
+    const user = unlinkDiscord(req.params.id);
+    logDirect(req.user?.username, 'Unlinked Discord account', user.username, {}, req.ip);
+    res.json(user);
+  } catch (err) { res.status(400).json({ error: err.message }); }
+});
+
+// ── DELETE /api/auth/staff/:id ──
+router.delete('/staff/:id', authMiddleware, managementOnly, async (req, res) => {
+  try { deleteUser(req.params.id); res.json({ success: true }); }
+  catch (err) { res.status(400).json({ error: err.message }); }
+});
+
+// ────────────────────────────────────────────────────────────
+// Discord OAuth2
+// ────────────────────────────────────────────────────────────
+
+// ── GET /api/auth/discord — kick off OAuth flow ──
+router.get('/discord', (req, res) => {
+  const { DISCORD_CLIENT_ID, DISCORD_REDIRECT_URI } = process.env;
+  if (!DISCORD_CLIENT_ID || !DISCORD_REDIRECT_URI) {
+    return res.status(503).json({ error: 'Discord OAuth not configured' });
+  }
+  const params = new URLSearchParams({
+    client_id: DISCORD_CLIENT_ID,
+    redirect_uri: DISCORD_REDIRECT_URI,
+    response_type: 'code',
+    scope: 'identify',
+  });
+  res.redirect(`https://discord.com/api/oauth2/authorize?${params}`);
+});
+
+// ── GET /api/auth/discord/callback ──
+router.get('/discord/callback', async (req, res) => {
+  const { code } = req.query;
+  const { DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, DISCORD_REDIRECT_URI } = process.env;
+
+  if (!code) return res.redirect('/login?discord_error=no_code');
+  if (!DISCORD_CLIENT_ID || !DISCORD_CLIENT_SECRET || !DISCORD_REDIRECT_URI) {
+    return res.redirect('/login?discord_error=not_configured');
+  }
+
+  try {
+    // Exchange code for access token
+    const tokenRes = await axios.post(
+      'https://discord.com/api/oauth2/token',
+      new URLSearchParams({
+        client_id: DISCORD_CLIENT_ID,
+        client_secret: DISCORD_CLIENT_SECRET,
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: DISCORD_REDIRECT_URI,
+      }),
+      { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }
+    );
+
+    const accessToken = tokenRes.data.access_token;
+
+    // Fetch Discord user
+    const userRes = await axios.get('https://discord.com/api/users/@me', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    const discordUser = userRes.data;
+
+    // Find linked staff account
+    console.log(`[Discord OAuth] Returned ID: ${discordUser.id} | Username: ${discordUser.username}`);
+    const staff = findByDiscordId(discordUser.id);
+    if (!staff) {
+      return res.redirect(`/login?discord_error=not_linked&discord_id=${discordUser.id}&discord_user=${encodeURIComponent(discordUser.username)}`);
+    }
+    if (staff.disabled) {
+      return res.redirect(`/login?discord_error=disabled`);
+    }
+
+    // Issue JWT
+    const token = jwt.sign(
+      { id: staff.id, username: staff.username, role: staff.role },
+      process.env.JWT_SECRET,
+      { expiresIn: '12h' }
+    );
+
+    logDirect(staff.username, 'Staff login via Discord', null, { role: staff.role, discord: discordUser.username }, req.ip);
+
+    // Redirect back to frontend with token
+    const params = new URLSearchParams({
+      discord_token: token,
+      username: staff.username,
+      role: staff.role,
+    });
+    res.redirect(`/login?${params}`);
+  } catch (err) {
+    console.error('Discord OAuth error:', err.response?.data || err.message);
+    res.redirect('/login?discord_error=oauth_failed');
+  }
+});
+
+module.exports = router;

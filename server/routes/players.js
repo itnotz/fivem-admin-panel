@@ -1,0 +1,784 @@
+const express = require('express');
+const db = require('../db');
+const { authMiddleware, adminOrManagement } = require('../middleware');
+
+const router = express.Router();
+
+// GET /api/players/stats
+router.get('/stats', authMiddleware, async (req, res) => {
+  try {
+    const [[{ total }]] = await db.query('SELECT COUNT(*) as total FROM users');
+    const [[{ admins }]] = await db.query("SELECT COUNT(*) as admins FROM users WHERE `group` IN ('admin','superadmin','management')");
+    const [[{ flagged }]] = await db.query(`
+      SELECT COUNT(DISTINCT u.identifier) as flagged FROM users u
+      INNER JOIN flagged_users f ON f.license = CONCAT('license:', SUBSTRING(u.identifier, LOCATE(':', u.identifier)+1))
+      WHERE f.flagged > 0`);
+    const [[{ recently_active }]] = await db.query("SELECT COUNT(*) as recently_active FROM users WHERE last_seen >= DATE_SUB(NOW(), INTERVAL 7 DAY)");
+    const [[{ active }]] = await db.query("SELECT COUNT(*) as active FROM users WHERE last_seen >= DATE_SUB(NOW(), INTERVAL 24 HOUR)");
+    res.json({ total, admins, flagged, recently_active, active });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/players?search=&page=1&limit=25&role=&filter=&sort=name
+router.get('/', authMiddleware, async (req, res) => {
+  const { search = '', page = 1, limit = 25, role = '', filter = '', sort = 'name' } = req.query;
+  const offset = (parseInt(page) - 1) * parseInt(limit);
+  const like = `%${search}%`;
+
+  const conditions = ['(CONCAT(u.firstname, \' \', u.lastname) LIKE ? OR u.identifier LIKE ?)'];
+  const params = [like, like];
+
+  if (role === 'admin')      conditions.push("u.`group` IN ('admin','superadmin','management')");
+  else if (role === 'user')  conditions.push("u.`group` NOT IN ('admin','superadmin','management')");
+
+  if (filter === 'admins')   conditions.push("u.`group` IN ('admin','superadmin','management')");
+  else if (filter === 'active')  conditions.push("u.last_seen >= DATE_SUB(NOW(), INTERVAL 24 HOUR)");
+  else if (filter === 'recent')  conditions.push("u.last_seen >= DATE_SUB(NOW(), INTERVAL 7 DAY)");
+  else if (filter === 'flagged') conditions.push(`EXISTS (SELECT 1 FROM flagged_users f WHERE f.license = CONCAT('license:', SUBSTRING(u.identifier, LOCATE(':', u.identifier)+1)) AND f.flagged > 0)`);
+
+  const where = conditions.join(' AND ');
+  const orderBy = sort === 'recent' ? 'u.last_seen IS NULL, u.last_seen DESC' : 'u.firstname ASC';
+
+  try {
+    const [rows] = await db.query(
+      `SELECT
+        u.identifier, u.firstname, u.lastname,
+        CONCAT(u.firstname, ' ', u.lastname) as name,
+        u.job, u.job_grade, u.\`group\` as group_name,
+        u.accounts, u.skin, u.last_property, u.dateofbirth,
+        u.last_seen, m.photoId,
+        (SELECT COUNT(*) FROM flagged_users f
+         WHERE f.license = CONCAT('license:', SUBSTRING(u.identifier, LOCATE(':', u.identifier)+1))
+         AND f.flagged > 0) as flag_count
+       FROM users u
+       LEFT JOIN mdt_char_profiles m ON m.identifier = u.identifier
+       WHERE ${where}
+       ORDER BY ${orderBy}
+       LIMIT ? OFFSET ?`,
+      [...params, parseInt(limit), offset]
+    );
+
+    const [[{ total }]] = await db.query(
+      `SELECT COUNT(*) as total FROM users u WHERE ${where}`,
+      params
+    );
+
+    const players = rows.map(r => {
+      let accounts = {};
+      try {
+        const raw = typeof r.accounts === 'string' ? JSON.parse(r.accounts) : r.accounts;
+        if (Array.isArray(raw)) {
+          raw.forEach(a => { if (a?.name) accounts[a.name] = a.money ?? 0; });
+        } else {
+          accounts = raw || {};
+        }
+      } catch {}
+      return { ...r, accounts };
+    });
+
+    res.json({ players, total, page: parseInt(page), limit: parseInt(limit) });
+  } catch (err) {
+    console.error('Players fetch error:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/players/:identifier/siblings - other characters on the same account
+router.get('/:identifier/siblings', authMiddleware, async (req, res) => {
+  const { identifier } = req.params;
+  // Extract hash (everything after charN:)
+  const hash = identifier.replace(/^char\d+:/, '');
+  try {
+    const [rows] = await db.query(
+      `SELECT identifier, firstname, lastname, job, job_grade, \`group\` as group_name, last_seen
+       FROM users
+       WHERE identifier REGEXP CONCAT('^char[0-9]+:', ?) AND identifier != ?
+       ORDER BY identifier ASC`,
+      [hash, identifier]
+    );
+    res.json(rows);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/players/:identifier/summary
+router.get('/:identifier/summary', authMiddleware, async (req, res) => {
+  const { identifier } = req.params;
+  const hash = identifier.includes(':') ? identifier.split(':').slice(1).join(':') : identifier;
+  const licenseKey = 'license:' + hash;
+  const out = {};
+
+  try { const [[f]] = await db.query(`SELECT COUNT(*) as total, SUM(flagged > 0) as active FROM flagged_users WHERE license = ? OR license = ?`, [licenseKey, identifier]); out.flags = { total: Number(f.total)||0, active: Number(f.active)||0 }; } catch { out.flags = { total: 0, active: 0 }; }
+  try { const [[s]] = await db.query(`SELECT COUNT(*) as n FROM users WHERE identifier REGEXP CONCAT('^char[0-9]+:', ?) AND identifier != ?`, [hash, identifier]); out.siblingCount = Number(s.n)||0; } catch { out.siblingCount = 0; }
+  try { const [[b]] = await db.query(`SELECT COUNT(*) as total, SUM(paid=0) as unpaid, SUM(CASE WHEN paid=0 THEN amount ELSE 0 END) as total_owed FROM billing WHERE identifier = ?`, [identifier]); out.billing = { total: Number(b.total)||0, unpaid: Number(b.unpaid)||0, total_owed: Number(b.total_owed)||0 }; } catch { out.billing = { total: 0, unpaid: 0, total_owed: 0 }; }
+  try { const [[v]] = await db.query(`SELECT COUNT(*) as n FROM owned_vehicles WHERE owner = ?`, [identifier]); out.vehicleCount = Number(v.n)||0; } catch { out.vehicleCount = 0; }
+  try { const [[hc]] = await db.query(`SELECT COUNT(*) as n FROM housing_v3 WHERE JSON_UNQUOTE(JSON_EXTRACT(ownerInfo, '$.identifier')) = ?`, [identifier]); out.propertyCount = Number(hc.n)||0; } catch { out.propertyCount = 0; }
+  try { const [[invRow]] = await db.query('SELECT inventory FROM users WHERE identifier = ?', [identifier]); const invData = typeof invRow?.inventory === 'string' ? JSON.parse(invRow.inventory) : (invRow?.inventory || []); out.inventoryCount = Array.isArray(invData) ? invData.filter(i => i?.name && (i?.count ?? 0) > 0).length : 0; } catch { out.inventoryCount = 0; }
+  try { const [[mdt]] = await db.query(`SELECT id FROM mdt_char_profiles WHERE identifier = ? LIMIT 1`, [identifier]); out.hasMdtProfile = !!mdt; } catch { out.hasMdtProfile = null; }
+  try { const [[idc]] = await db.query(`SELECT COUNT(*) as n FROM users_identifiers WHERE license_hash = ?`, [hash]); out.hasIdentifiers = Number(idc.n) > 0; } catch { out.hasIdentifiers = null; }
+  try { const [[ipc]] = await db.query(`SELECT COUNT(DISTINCT ip) as n FROM users_identifiers WHERE license_hash = ? AND ip IS NOT NULL AND ip != ''`, [hash]); out.ipCount = Number(ipc.n)||0; } catch { out.ipCount = 0; }
+  try {
+    const [idRows] = await db.query(`SELECT DISTINCT steam, discord, fivem FROM users_identifiers WHERE license_hash = ?`, [hash]);
+    const ids = new Set();
+    ids.add('license:' + hash);
+    for (const row of idRows) {
+      if (row.steam)   ids.add(row.steam.startsWith('steam:')   ? row.steam   : 'steam:'   + row.steam);
+      if (row.discord) ids.add(row.discord.startsWith('discord:') ? row.discord : 'discord:' + row.discord);
+      if (row.fivem)   ids.add(row.fivem.startsWith('fivem:')   ? row.fivem   : 'fivem:'   + row.fivem);
+    }
+    out.playerIdentifiers = [...ids];
+  } catch { out.playerIdentifiers = ['license:' + hash]; }
+  try { const [rc] = await db.query(`SELECT l.action, l.performed_by, l.created_at, l.details, CONCAT(u.firstname,' ',u.lastname) AS performer_name FROM staff_audit_logs l LEFT JOIN users u ON u.identifier=l.performed_by WHERE l.target=? AND (l.action LIKE 'Edited%' OR l.action LIKE 'Added%' OR l.action LIKE 'Removed%' OR l.action LIKE 'Toggled%' OR l.action LIKE 'Deleted%') ORDER BY l.created_at DESC LIMIT 8`, [identifier]); out.recentChanges = rc; } catch { out.recentChanges = []; }
+  try { const [[mu]] = await db.query(`SELECT created_at FROM staff_audit_logs WHERE target=? AND action='Edited player money' ORDER BY created_at DESC LIMIT 1`, [identifier]); out.lastMoneyUpdate = mu?.created_at || null; } catch { out.lastMoneyUpdate = null; }
+  try { const [[ju]] = await db.query(`SELECT created_at FROM staff_audit_logs WHERE target=? AND action='Edited player job' ORDER BY created_at DESC LIMIT 1`, [identifier]); out.lastJobUpdate = ju?.created_at || null; } catch { out.lastJobUpdate = null; }
+  try { const [[ls]] = await db.query(`SELECT last_seen FROM users WHERE identifier = ?`, [identifier]); out.last_seen = ls?.last_seen || null; } catch { out.last_seen = null; }
+  try { const [[fs]] = await db.query(`SELECT MIN(recorded_at) as first_seen FROM users_identifiers WHERE license_hash = ?`, [hash]); out.first_seen = fs?.first_seen || null; } catch { out.first_seen = null; }
+  try { const [[cip]] = await db.query(`SELECT ip FROM users_identifiers WHERE license_hash = ? AND ip IS NOT NULL AND ip != '' ORDER BY recorded_at DESC LIMIT 1`, [hash]); out.currentIp = cip?.ip || null; } catch { out.currentIp = null; }
+  try { const [[msz]] = await db.query(`SELECT LENGTH(metadata) as sz FROM users WHERE identifier = ?`, [identifier]); out.metadataSize = Number(msz?.sz || 0); } catch { out.metadataSize = 0; }
+
+  res.json(out);
+});
+
+// POST /api/players/:identifier/jobs — add secondary job
+router.post('/:identifier/jobs', authMiddleware, adminOrManagement, async (req, res) => {
+  const { identifier } = req.params;
+  const { job, grade = 0 } = req.body;
+  if (!job) return res.status(400).json({ error: 'job required' });
+  try {
+    await db.query(
+      `INSERT INTO user_jobs (identifier, job, grade) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE grade = VALUES(grade)`,
+      [identifier, job, grade]
+    );
+    const [rows] = await db.query(
+      `SELECT uj.job, uj.grade,
+              COALESCE(j.label, uj.job) AS job_label,
+              COALESCE(jg.label, CAST(uj.grade AS CHAR)) AS grade_label
+       FROM user_jobs uj
+       LEFT JOIN jobs j ON j.name = uj.job
+       LEFT JOIN job_grades jg ON jg.job_name = uj.job AND jg.grade = uj.grade
+       WHERE uj.identifier = ? ORDER BY uj.job ASC`,
+      [identifier]
+    );
+    res.json(rows);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// DELETE /api/players/:identifier/jobs/:job — remove secondary job
+router.delete('/:identifier/jobs/:job', authMiddleware, adminOrManagement, async (req, res) => {
+  const { identifier, job } = req.params;
+  try {
+    req.auditBefore = { job };
+    await db.query(`DELETE FROM user_jobs WHERE identifier = ? AND job = ?`, [identifier, job]);
+    res.json({ success: true });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// GET /api/players/:identifier/jobs — secondary jobs from user_jobs
+router.get('/:identifier/jobs', authMiddleware, async (req, res) => {
+  const { identifier } = req.params;
+  try {
+    const [rows] = await db.query(
+      `SELECT uj.job, uj.grade,
+              COALESCE(j.label, uj.job) AS job_label,
+              COALESCE(jg.label, CAST(uj.grade AS CHAR)) AS grade_label
+       FROM user_jobs uj
+       LEFT JOIN jobs j ON j.name = uj.job
+       LEFT JOIN job_grades jg ON jg.job_name = uj.job AND jg.grade = uj.grade
+       WHERE uj.identifier = ?
+       ORDER BY uj.job ASC`,
+      [identifier]
+    );
+    res.json(rows);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/players/:identifier/iphistory
+router.get('/:identifier/iphistory', authMiddleware, async (req, res) => {
+  const { identifier } = req.params;
+  const hash = identifier.includes(':') ? identifier.split(':').slice(1).join(':') : identifier;
+  try {
+    const [rows] = await db.query(
+      `SELECT ip, COUNT(*) as seen FROM users_identifiers WHERE license_hash = ? AND ip IS NOT NULL AND ip != '' GROUP BY ip ORDER BY seen DESC`,
+      [hash]
+    );
+    res.json(rows);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// GET /api/players/:identifier - full player profile
+router.get('/:identifier', authMiddleware, async (req, res) => {
+  const { identifier } = req.params;
+  try {
+    const [[user]] = await db.query(
+      `SELECT * FROM users WHERE identifier = ?`, [identifier]
+    );
+    if (!user) return res.status(404).json({ error: 'Player not found' });
+
+    // Parse JSON fields
+    try {
+      const raw = typeof user.accounts === 'string' ? JSON.parse(user.accounts) : user.accounts;
+      // ESX stores accounts as either {money:0} or [{name:'money',money:0}] depending on version
+      if (Array.isArray(raw)) {
+        const obj = {};
+        raw.forEach(a => { if (a?.name) obj[a.name] = a.money ?? 0; });
+        user.accounts = obj;
+      } else {
+        user.accounts = raw || {};
+      }
+    } catch { user.accounts = {}; }
+    try { user.inventory = typeof user.inventory === 'string' ? JSON.parse(user.inventory) : user.inventory || []; } catch {}
+    try { user.loadout = typeof user.loadout === 'string' ? JSON.parse(user.loadout) : user.loadout || []; } catch {}
+    try { user.metadata = typeof user.metadata === 'string' ? JSON.parse(user.metadata) : user.metadata || {}; } catch {}
+    try { user.rep = typeof user.rep === 'string' ? JSON.parse(user.rep) : user.rep || null; } catch { user.rep = null; }
+    user.group_name = user.group || 'user';
+
+    try {
+      const [[mdt]] = await db.query('SELECT photoId FROM mdt_char_profiles WHERE identifier = ?', [identifier]);
+      if (mdt?.photoId) user.photoId = mdt.photoId;
+    } catch {}
+
+    try {
+      const hash = identifier.substring(6); // strip 'char1:' or 'char2:'
+      const computedLicense = 'license:' + hash;
+      console.log('[flags] identifier:', identifier, '→ license:', computedLicense);
+      const [flags] = await db.query(
+        `SELECT f.id, f.reason, f.flagged, f.admin_only, f.timestamp, f.added_by,
+                CONCAT(a.firstname, ' ', a.lastname) AS added_by_name
+         FROM flagged_users f
+         LEFT JOIN users a ON a.identifier = f.added_by
+         WHERE f.license = ? OR f.license = ?
+         ORDER BY f.timestamp DESC`,
+        [computedLicense, identifier]
+      );
+      console.log('[flags] found:', flags.length, 'records');
+      user.flaggedRecords = flags || [];
+    } catch (e) { console.error('flaggedRecords error:', e.message); user.flaggedRecords = []; }
+
+    res.json(user);
+  } catch (err) {
+    console.error('Player fetch error:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PUT /api/players/:identifier/accounts - edit money (admin only)
+router.put('/:identifier/accounts', authMiddleware, adminOrManagement, async (req, res) => {
+  const { identifier } = req.params;
+  const { accounts } = req.body;
+  if (!accounts) return res.status(400).json({ error: 'accounts object required' });
+
+  try {
+    const [[row]] = await db.query('SELECT accounts FROM users WHERE identifier = ?', [identifier]);
+    if (row) {
+      let before = {};
+      try {
+        const raw = typeof row.accounts === 'string' ? JSON.parse(row.accounts) : row.accounts;
+        if (Array.isArray(raw)) raw.forEach(a => { if (a?.name) before[a.name] = a.money ?? 0; });
+        else before = raw || {};
+      } catch {}
+      req.auditBefore = { accounts: before };
+    }
+    await db.query(`UPDATE users SET accounts = ? WHERE identifier = ?`, [JSON.stringify(accounts), identifier]);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PUT /api/players/:identifier/group
+router.put('/:identifier/group', authMiddleware, adminOrManagement, async (req, res) => {
+  const { identifier } = req.params;
+  const { group } = req.body;
+  if (!group) return res.status(400).json({ error: 'group required' });
+  try {
+    const [[row]] = await db.query('SELECT `group` FROM users WHERE identifier = ?', [identifier]);
+    req.auditBefore = { group: row?.group || 'user' };
+    await db.query('UPDATE users SET `group` = ? WHERE identifier = ?', [group, identifier]);
+    res.json({ success: true, group });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PUT /api/players/:identifier/job - edit job (admin only)
+router.put('/:identifier/job', authMiddleware, adminOrManagement, async (req, res) => {
+  const { identifier } = req.params;
+  const { job, job_grade } = req.body;
+  if (!job) return res.status(400).json({ error: 'job required' });
+
+  try {
+    const [[row]] = await db.query('SELECT job, job_grade FROM users WHERE identifier = ?', [identifier]);
+    req.auditBefore = { job: row?.job, job_grade: row?.job_grade };
+    await db.query(`UPDATE users SET job = ?, job_grade = ? WHERE identifier = ?`, [job, job_grade || 0, identifier]);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/players/:identifier/vehicles
+router.get('/:identifier/vehicles', authMiddleware, async (req, res) => {
+  const { identifier } = req.params;
+  const hash = identifier.includes(':') ? identifier.split(':').slice(1).join(':') : identifier;
+  try {
+    const [vehicles] = await db.query(
+      `SELECT owner, plate, model, stored, in_garage, job, type, parking, impound, mileage, nickname, stolen, last_accessed, obtained, registration, isBoosted, fav
+       FROM owned_vehicles
+       WHERE owner LIKE ?
+       ORDER BY plate ASC`,
+      [`char%:${hash}`]
+    );
+    const parsed = vehicles.map(v => {
+      return {
+        plate: v.plate, model: v.model || null, stored: v.stored, in_garage: v.in_garage,
+        job: v.job, type: v.type, parking: v.parking, impound: v.impound,
+        mileage: v.mileage, nickname: v.nickname || null, stolen: v.stolen,
+        last_accessed: v.last_accessed, character: v.owner.split(':')[0],
+        obtained: v.obtained || null, registration: v.registration || null,
+        isBoosted: v.isBoosted, fav: v.fav
+      };
+    });
+    res.json(parsed);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/players/:identifier/identifiers
+router.get('/:identifier/identifiers', authMiddleware, async (req, res) => {
+  const { identifier } = req.params;
+  // users table uses char1:hash — extract just the hash to match users_identifiers.license_hash
+  const hash = identifier.includes(':') ? identifier.split(':').slice(1).join(':') : identifier;
+  try {
+    const [rows] = await db.query(
+      `SELECT cfx_name, discord, fivem, steam, ip, recorded_at
+       FROM users_identifiers
+       WHERE license_hash = ?
+       ORDER BY recorded_at DESC`,
+      [hash]
+    );
+    res.json(rows);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PUT /api/players/:identifier/character
+router.put('/:identifier/character', authMiddleware, adminOrManagement, async (req, res) => {
+  const { identifier } = req.params;
+  const { firstname, lastname, dateofbirth, sex, height, phone_number, last_property } = req.body;
+  try {
+    const [[row]] = await db.query('SELECT firstname, lastname, dateofbirth, sex, height, phone_number, last_property FROM users WHERE identifier = ?', [identifier]);
+    req.auditBefore = { firstname: row?.firstname, lastname: row?.lastname, dateofbirth: row?.dateofbirth, sex: row?.sex, height: row?.height, phone_number: row?.phone_number, last_property: row?.last_property };
+    const newFirstname = firstname || row?.firstname;
+    const newLastname = lastname || row?.lastname;
+    await db.query(
+      `UPDATE users SET firstname=?, lastname=?, dateofbirth=?, sex=?, height=?, phone_number=?, last_property=? WHERE identifier=?`,
+      [newFirstname, newLastname, dateofbirth || null, sex || null, height || null, phone_number || null, last_property || null, identifier]
+    );
+    try {
+      await db.query(
+        'UPDATE mdt_char_profiles SET firstname=?, lastname=? WHERE identifier=?',
+        [newFirstname, newLastname, identifier]
+      );
+    } catch {}
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PATCH /api/players/:identifier/vehicles/:plate/fav — toggle favourite
+router.patch('/:identifier/vehicles/:plate/fav', authMiddleware, async (req, res) => {
+  const { plate } = req.params;
+  try {
+    const [[row]] = await db.query('SELECT fav FROM owned_vehicles WHERE plate = ?', [plate]);
+    if (!row) return res.status(404).json({ error: 'Vehicle not found' });
+    const newFav = row.fav ? 0 : 1;
+    await db.query('UPDATE owned_vehicles SET fav = ? WHERE plate = ?', [newFav, plate]);
+    res.json({ fav: newFav });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// PUT /api/players/:identifier/vehicles/:plate
+router.put('/:identifier/vehicles/:plate', authMiddleware, adminOrManagement, async (req, res) => {
+  const oldPlate = req.params.plate;
+  const { newPlate, type, stored, impound, nickname } = req.body;
+  const finalPlate = (newPlate || '').trim().toUpperCase() || oldPlate;
+
+  try {
+    const [[row]] = await db.query(
+      `SELECT plate, type, stored, impound, vehicle FROM owned_vehicles WHERE plate = ?`, [oldPlate]
+    );
+    let vehicleJson = null;
+    if (row) {
+      req.auditBefore = { plate: row.plate, type: row.type, stored: row.stored, impound: row.impound };
+      let props = {};
+      try { props = typeof row.vehicle === 'string' ? JSON.parse(row.vehicle) : row.vehicle || {}; } catch {}
+      if (finalPlate !== oldPlate) props.plate = finalPlate;
+      vehicleJson = JSON.stringify(props);
+    }
+
+    const sets = ['type=?', 'stored=?', 'impound=?', 'plate=?', 'nickname=?'];
+    const vals = [type || null, stored ? 1 : 0, impound ? 1 : 0, finalPlate, nickname || null];
+    if (vehicleJson !== null) { sets.push('vehicle=?'); vals.push(vehicleJson); }
+    vals.push(oldPlate);
+
+    await db.query(`UPDATE owned_vehicles SET ${sets.join(', ')} WHERE plate=?`, vals);
+    res.json({ success: true, plate: finalPlate });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PUT /api/players/:identifier/inventory/slot/:slot - edit an existing item
+router.put('/:identifier/inventory/slot/:slot', authMiddleware, adminOrManagement, async (req, res) => {
+  const { identifier, slot } = req.params;
+  const { name, count, metadata } = req.body;
+  try {
+    const [[row]] = await db.query('SELECT inventory FROM users WHERE identifier = ?', [identifier]);
+    if (!row) return res.status(404).json({ error: 'Player not found' });
+    let inv = [];
+    try { inv = typeof row.inventory === 'string' ? JSON.parse(row.inventory) : (row.inventory || []); } catch {}
+    const slotNum = parseInt(slot);
+    const idx = inv.findIndex(i => i.slot === slotNum);
+    if (idx === -1) return res.status(404).json({ error: 'Item not found in slot' });
+    req.auditBefore = { ...inv[idx] };
+    inv[idx] = { ...inv[idx], name: name || inv[idx].name, count: Math.max(1, parseInt(count) || inv[idx].count) };
+    if (metadata !== undefined) {
+      inv[idx].metadata = Object.keys(metadata).length ? metadata : undefined;
+    }
+    await db.query('UPDATE users SET inventory = ? WHERE identifier = ?', [JSON.stringify(inv), identifier]);
+    res.json({ success: true, inventory: inv });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// DELETE /api/players/:identifier/inventory/slot/:slot - remove item by slot
+router.delete('/:identifier/inventory/slot/:slot', authMiddleware, adminOrManagement, async (req, res) => {
+  const { identifier, slot } = req.params;
+  try {
+    const [[row]] = await db.query('SELECT inventory FROM users WHERE identifier = ?', [identifier]);
+    if (!row) return res.status(404).json({ error: 'Player not found' });
+    let inv = [];
+    try { inv = typeof row.inventory === 'string' ? JSON.parse(row.inventory) : (row.inventory || []); } catch {}
+    if (!Array.isArray(inv)) inv = [];
+    const slotNum = parseInt(slot);
+    const item = inv.find(i => i.slot === slotNum);
+    req.auditBefore = item ? { name: item.name, count: item.count, slot: slotNum } : { slot: slotNum };
+    inv = inv.filter(i => i.slot !== slotNum);
+    await db.query('UPDATE users SET inventory = ? WHERE identifier = ?', [JSON.stringify(inv), identifier]);
+    res.json({ success: true, inventory: inv });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/players/:identifier/inventory/item - add an item
+router.post('/:identifier/inventory/item', authMiddleware, adminOrManagement, async (req, res) => {
+  const { identifier } = req.params;
+  const { name, count, slot, weight, metadata } = req.body;
+  if (!name || !count) return res.status(400).json({ error: 'name and count are required' });
+  try {
+    const [[row]] = await db.query('SELECT inventory FROM users WHERE identifier = ?', [identifier]);
+    if (!row) return res.status(404).json({ error: 'Player not found' });
+    let inv = [];
+    try { inv = typeof row.inventory === 'string' ? JSON.parse(row.inventory) : (row.inventory || []); } catch {}
+    if (!Array.isArray(inv)) inv = [];
+    const usedSlots = inv.map(i => i.slot).filter(s => s !== undefined);
+    const targetSlot = (slot !== undefined && slot !== null && slot !== '') ? parseInt(slot) : (usedSlots.length ? Math.max(...usedSlots) + 1 : 1);
+    inv = inv.filter(i => i.slot !== targetSlot);
+    const newItem = { name: String(name), count: parseInt(count), slot: targetSlot };
+    if (weight) newItem.weight = parseFloat(weight);
+    if (metadata && typeof metadata === 'object' && Object.keys(metadata).length) newItem.metadata = metadata;
+    inv.push(newItem);
+    inv.sort((a, b) => (a.slot ?? 999) - (b.slot ?? 999));
+    await db.query('UPDATE users SET inventory = ? WHERE identifier = ?', [JSON.stringify(inv), identifier]);
+    res.json({ success: true, inventory: inv, item: newItem });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/players/:identifier/vehicles - add a vehicle
+router.post('/:identifier/vehicles', authMiddleware, adminOrManagement, async (req, res) => {
+  const { identifier } = req.params;
+  const { plate, model, type, stored } = req.body;
+  if (!plate || !model) return res.status(400).json({ error: 'plate and model are required' });
+  const finalPlate = plate.trim().toUpperCase();
+  try {
+    const [[existing]] = await db.query('SELECT plate FROM owned_vehicles WHERE plate = ?', [finalPlate]);
+    if (existing) return res.status(400).json({ error: 'Plate already in use' });
+    const vehicleJson = JSON.stringify({ model: model.toLowerCase().replace(/\s/g, '_'), plate: finalPlate });
+    await db.query(
+      'INSERT INTO owned_vehicles (owner, plate, vehicle, stored, type) VALUES (?, ?, ?, ?, ?)',
+      [identifier, finalPlate, vehicleJson, stored ? 1 : 0, type || 'car']
+    );
+    res.json({ success: true, vehicle: { plate: finalPlate, model: model.toLowerCase().replace(/\s/g, '_'), type: type || 'car', stored: stored ? 1 : 0, pound: null } });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// DELETE /api/players/:identifier/vehicles/:plate - remove a vehicle
+router.delete('/:identifier/vehicles/:plate', authMiddleware, adminOrManagement, async (req, res) => {
+  const { plate } = req.params;
+  try {
+    const [[row]] = await db.query('SELECT plate, vehicle FROM owned_vehicles WHERE plate = ?', [plate]);
+    if (!row) return res.status(404).json({ error: 'Vehicle not found' });
+    let model = '';
+    try { model = JSON.parse(row.vehicle)?.model || ''; } catch {}
+    req.auditBefore = { plate: row.plate, model };
+    await db.query('DELETE FROM owned_vehicles WHERE plate = ?', [plate]);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PUT /api/players/:identifier/disable - toggle disabled
+router.put('/:identifier/disable', authMiddleware, adminOrManagement, async (req, res) => {
+  const { identifier } = req.params;
+  try {
+    const [[row]] = await db.query('SELECT disabled FROM users WHERE identifier = ?', [identifier]);
+    if (!row) return res.status(404).json({ error: 'Player not found' });
+    const newVal = row.disabled ? 0 : 1;
+    req.auditBefore = { disabled: row.disabled };
+    await db.query('UPDATE users SET disabled = ? WHERE identifier = ?', [newVal, identifier]);
+    res.json({ success: true, disabled: newVal });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// DELETE /api/players/:identifier - delete character
+router.delete('/:identifier', authMiddleware, adminOrManagement, async (req, res) => {
+  const { identifier } = req.params;
+  try {
+    const [[row]] = await db.query('SELECT firstname, lastname FROM users WHERE identifier = ?', [identifier]);
+    if (!row) return res.status(404).json({ error: 'Player not found' });
+    req.auditBefore = { firstname: row.firstname, lastname: row.lastname, identifier };
+    await db.query('DELETE FROM users WHERE identifier = ?', [identifier]);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+
+// GET /api/players/:identifier/houses
+router.get('/:identifier/houses', authMiddleware, async (req, res) => {
+  const { identifier } = req.params;
+  try {
+    const [allRows] = await db.query(
+      `SELECT houseId, locked, houseInfo, salesInfo, ownerInfo, houseKeys, shell, lastEntry, lastupdate FROM housing_v3`
+    );
+
+    const houses = allRows
+      .filter(r => {
+        try { return JSON.parse(r.ownerInfo || '{}').identifier === identifier; } catch { return false; }
+      })
+      .map(r => {
+        let hi = {}, si = {}, sh = {};
+        try { hi = JSON.parse(r.houseInfo || '{}'); } catch {}
+        try { si = JSON.parse(r.salesInfo || '{}'); } catch {}
+        try { sh = JSON.parse(r.shell || '{}'); } catch {}
+        return {
+          houseId:     r.houseId,
+          locked:      r.locked,
+          lastEntry:   r.lastEntry,
+          address:     [hi.streetNumber, hi.streetName, hi.suburb].filter(Boolean).join(' ') || null,
+          for_sale:    (si.forSale === true || si.forSale === 'true') ? 1 : 0,
+          sale_price:  parseInt(si.salePrice) || 0,
+          shell_model: sh.model || null,
+          houseKeys:   r.houseKeys,
+        };
+      });
+
+    res.json(houses);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/players/:identifier/phone - lb-phone contacts/messages summary
+router.get('/:identifier/phone', authMiddleware, async (req, res) => {
+  const { identifier } = req.params;
+  try {
+    let phone = { contacts: [], messages: [] };
+
+    try {
+      const [contacts] = await db.query(
+        `SELECT * FROM phone_contacts WHERE identifier = ? LIMIT 100`,
+        [identifier]
+      );
+      phone.contacts = contacts;
+    } catch {}
+
+    try {
+      const [messages] = await db.query(
+        `SELECT * FROM phone_messages WHERE sender_identifier = ? OR receiver_identifier = ? ORDER BY created_at DESC LIMIT 50`,
+        [identifier, identifier]
+      );
+      phone.messages = messages;
+    } catch {}
+
+    res.json(phone);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/players/:identifier/social - phone numbers + social media profiles
+router.get('/:identifier/social', authMiddleware, async (req, res) => {
+  const { identifier } = req.params;
+  try {
+    // owner_id in phone_phones matches the users table identifier directly (char1:xxx, char2:xxx etc)
+    const [phoneRows] = await db.query(
+      `SELECT phone_number FROM phone_phones WHERE owner_id = ?`,
+      [identifier]
+    );
+    const numbers = phoneRows.map(r => String(r.phone_number));
+    if (!numbers.length) return res.json({ phones: [], birdy: [], instapic: [] });
+
+    const ph = numbers.map(() => '?').join(',');
+
+    let birdy = [], instapic = [], darkchat = [];
+
+    try {
+      const [rows] = await db.query(
+        `SELECT username, display_name, phone_number FROM phone_twitter_accounts WHERE phone_number IN (${ph})`,
+        numbers
+      );
+      birdy = rows;
+    } catch {}
+
+    try {
+      const [rows] = await db.query(
+        `SELECT username, display_name, phone_number FROM phone_instagram_accounts WHERE phone_number IN (${ph})`,
+        numbers
+      );
+      instapic = rows;
+    } catch {}
+
+    try {
+      const [rows] = await db.query(
+        `SELECT username, phone_number FROM phone_darkchat_accounts WHERE phone_number IN (${ph})`,
+        numbers
+      );
+      darkchat = rows;
+    } catch {}
+
+    res.json({ phones: numbers, birdy, instapic, darkchat });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/players/:identifier/billing - player bills
+router.get('/:identifier/billing', authMiddleware, async (req, res) => {
+  const { identifier } = req.params;
+  try {
+    const [rows] = await db.query(
+      `SELECT id, amount, reason, paid, created_at FROM billing WHERE identifier = ? ORDER BY created_at DESC LIMIT 100`,
+      [identifier]
+    );
+    res.json(rows);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// GET /api/players/:identifier/transactions - vivum invoices
+router.get('/:identifier/transactions', authMiddleware, async (req, res) => {
+  const { identifier } = req.params;
+  try {
+    const [rows] = await db.query(
+      `SELECT vi.id, vi.sender, vi.sender_label, vi.recipient_label,
+              vi.summary AS description, -ABS(vi.amount) AS amount, vi.timestamp AS created_at, vi.status,
+              'recipient' AS role
+       FROM vivum_invoices vi
+       WHERE vi.recipient = ?
+       UNION ALL
+       SELECT vi.id, vi.sender, vi.sender_label, vi.recipient_label,
+              vi.summary AS description, ABS(vi.amount) AS amount, vi.timestamp AS created_at, vi.status,
+              'sender' AS role
+       FROM vivum_invoices vi
+       WHERE vi.sender = ?
+       ORDER BY created_at DESC
+       LIMIT 200`,
+      [identifier, identifier]
+    );
+    res.json(rows);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// POST /api/players/:identifier/transactions - create invoice
+router.post('/:identifier/transactions', authMiddleware, async (req, res) => {
+  const { identifier } = req.params;
+  const { sender_label, recipient_label, summary, amount, status = 'pending' } = req.body;
+  try {
+    await db.query(
+      `INSERT INTO vivum_invoices (recipient, sender, sender_label, recipient_label, summary, amount, status, timestamp)
+       VALUES (?, 'admin', ?, ?, ?, ?, ?, NOW())`,
+      [identifier, sender_label || '', recipient_label || '', summary || '', Math.abs(parseInt(amount) || 0), status]
+    );
+    res.json({ success: true });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// PUT /api/players/:identifier/transactions/:id - update invoice
+router.put('/:identifier/transactions/:id', authMiddleware, async (req, res) => {
+  const { id } = req.params;
+  const { sender_label, recipient_label, summary, amount, status } = req.body;
+  try {
+    await db.query(
+      `UPDATE vivum_invoices SET sender_label=?, recipient_label=?, summary=?, amount=?, status=? WHERE id=?`,
+      [sender_label || '', recipient_label || '', summary || '', Math.abs(parseInt(amount) || 0), status || 'pending', id]
+    );
+    res.json({ success: true });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// DELETE /api/players/:identifier/transactions/:id - delete invoice
+router.delete('/:identifier/transactions/:id', authMiddleware, async (req, res) => {
+  const { id } = req.params;
+  try {
+    await db.query(`DELETE FROM vivum_invoices WHERE id=?`, [id]);
+    res.json({ success: true });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// GET /api/players/:identifier/ipinfo - IP geolocation via ip-api.com
+router.get('/:identifier/ipinfo', authMiddleware, async (req, res) => {
+  const ip = req.query.ip;
+  if (!ip) return res.json({});
+  try {
+    const resp = await fetch(`http://ip-api.com/json/${ip}?fields=isp,org,hosting,query`);
+    const data = await resp.json();
+    res.json({ isp: data.isp || data.org || null, hosting: !!data.hosting });
+  } catch { res.json({}); }
+});
+
+// GET /api/players/:identifier/auditlog - full audit log
+router.get('/:identifier/auditlog', authMiddleware, async (req, res) => {
+  const { identifier } = req.params;
+  try {
+    const [rows] = await db.query(
+      `SELECT l.action, l.performed_by, l.created_at, l.details, CONCAT(u.firstname,' ',u.lastname) AS performer_name
+       FROM staff_audit_logs l
+       LEFT JOIN users u ON u.identifier=l.performed_by
+       WHERE l.target=?
+       ORDER BY l.created_at DESC
+       LIMIT 200`,
+      [identifier]
+    );
+    res.json(rows);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+module.exports = router;

@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Secrets / environment
+.env
+*.env
+!*.env.example
+server/.env
+
+# Runtime data (staff accounts, password hashes — NEVER commit)
+server/data/
+
+# Build output
+client/dist/
+client/build/
+dist/
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

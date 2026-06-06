@@ -1,0 +1,90 @@
+const express = require('express');
+const db = require('../db');
+const { authMiddleware, adminOrManagement } = require('../middleware');
+
+const router = express.Router();
+
+// license:abc123 → char1:abc123 for users table JOIN
+const LICENSE_TO_CHAR = `CONCAT('char1:', SUBSTRING(f.license, 9))`;
+
+// GET /api/flagged?search=&page=&limit=&filter=all|active|admin
+router.get('/', authMiddleware, async (req, res) => {
+  const { search = '', page = 1, limit = 50, filter = 'all' } = req.query;
+  const offset = (parseInt(page) - 1) * parseInt(limit);
+  const like = `%${search}%`;
+  const filterClause = filter === 'active' ? 'AND f.flagged IN (1, 2)'
+    : filter === 'admin' ? 'AND f.admin_only = 1' : '';
+  try {
+    const [rows] = await db.query(
+      `SELECT f.id, f.license, f.reason, f.flagged, f.timestamp, f.notify, f.admin_only, f.added_by,
+              CONCAT(u.firstname, ' ', u.lastname) AS player_name,
+              CONCAT(a.firstname, ' ', a.lastname) AS added_by_name
+       FROM flagged_users f
+       LEFT JOIN users u ON u.identifier = ${LICENSE_TO_CHAR}
+       LEFT JOIN users a ON a.identifier = f.added_by
+       WHERE (f.license LIKE ? OR f.reason LIKE ? OR CONCAT(u.firstname,' ',u.lastname) LIKE ?) ${filterClause}
+       ORDER BY f.timestamp DESC
+       LIMIT ? OFFSET ?`,
+      [like, like, like, parseInt(limit), offset]
+    );
+    const [[{ total }]] = await db.query(
+      `SELECT COUNT(*) AS total FROM flagged_users f
+       LEFT JOIN users u ON u.identifier = ${LICENSE_TO_CHAR}
+       WHERE (f.license LIKE ? OR f.reason LIKE ? OR CONCAT(u.firstname,' ',u.lastname) LIKE ?) ${filterClause}`,
+      [like, like, like]
+    );
+    res.json({ records: rows, total, page: parseInt(page), limit: parseInt(limit) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/flagged — add a flag
+router.post('/', authMiddleware, adminOrManagement, async (req, res) => {
+  const { license, reason, admin_only = 0 } = req.body;
+  if (!license || !reason) return res.status(400).json({ error: 'license and reason are required' });
+  try {
+    const [result] = await db.query(
+      `INSERT INTO flagged_users (license, reason, flagged, timestamp, notify, admin_only, added_by)
+       VALUES (?, ?, 1, NOW(), '[]', ?, ?)`,
+      [license.trim(), reason.trim(), admin_only ? 1 : 0, req.user?.identifier || req.user?.username || null]
+    );
+    res.json({ success: true, id: result.insertId });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PUT /api/flagged/:id — edit a flag (all columns)
+router.put('/:id', authMiddleware, adminOrManagement, async (req, res) => {
+  const { license, reason, flagged, admin_only, added_by, notify } = req.body;
+  try {
+    await db.query(
+      `UPDATE flagged_users SET license=?, reason=?, flagged=?, admin_only=?, added_by=?, notify=? WHERE id=?`,
+      [
+        license || null,
+        reason,
+        parseInt(flagged) >= 0 ? parseInt(flagged) : 1,
+        admin_only ? 1 : 0,
+        added_by || null,
+        JSON.stringify(Array.isArray(notify) ? notify : []),
+        req.params.id
+      ]
+    );
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// DELETE /api/flagged/:id — remove a flag
+router.delete('/:id', authMiddleware, adminOrManagement, async (req, res) => {
+  try {
+    await db.query('DELETE FROM flagged_users WHERE id=?', [req.params.id]);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+module.exports = router;

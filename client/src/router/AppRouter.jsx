@@ -10,6 +10,10 @@ import Players from '../pages/Players.jsx'
 import PlayerProfile from '../pages/PlayerProfile.jsx'
 import Vehicles from '../pages/Vehicles.jsx'
 import Flagged from '../pages/Flagged.jsx'
+import Phones from '../pages/Phones.jsx'
+import Inventory from '../pages/Inventory.jsx'
+import Reports from '../pages/Reports.jsx'
+import AccessControl from '../pages/AccessControl.jsx'
 
 // Map of routes that have a real (built) React page; everything else → placeholder.
 const BUILT_PAGES = {
@@ -17,6 +21,10 @@ const BUILT_PAGES = {
   '/players': Players,
   '/vehicles': Vehicles,
   '/flagged': Flagged,
+  '/phones': Phones,
+  '/inventory': Inventory,
+  '/reports': Reports,
+  '/access-control': AccessControl,
 }
 
 export function AppRouter() {

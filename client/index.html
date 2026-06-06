@@ -24,9 +24,10 @@
             green:  { base:'#34C759', soft:'rgba(52,199,89,0.14)',   hover:'#4CD964', ring:'rgba(52,199,89,0.32)' },
             red:    { base:'#FF453A', soft:'rgba(255,69,58,0.14)',   hover:'#FF6961', ring:'rgba(255,69,58,0.32)' },
             amber:  { base:'#FF9F0A', soft:'rgba(255,159,10,0.14)',  hover:'#FFB340', ring:'rgba(255,159,10,0.32)' },
-            indigo: { base:'#5E5CE6', soft:'rgba(94,92,230,0.14)',   hover:'#7D7BEC', ring:'rgba(94,92,230,0.32)' }
+            indigo: { base:'#5E5CE6', soft:'rgba(94,92,230,0.14)',   hover:'#7D7BEC', ring:'rgba(94,92,230,0.32)' },
+            violet: { base:'#7C5CFF', soft:'rgba(124,92,255,0.16)',  hover:'#9277FF', ring:'rgba(124,92,255,0.34)' }
           }
-          var a = ACCENTS[s.accentColor] || ACCENTS.blue
+          var a = ACCENTS[s.accentColor] || ACCENTS.violet
           var el = document.documentElement
           el.style.setProperty('--accent', a.base)
           el.style.setProperty('--accent-soft', a.soft)

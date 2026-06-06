@@ -8,9 +8,11 @@ export const ACCENT_DEFS = {
   red:    { base: '#FF453A', soft: 'rgba(255,69,58,0.14)',  hover: '#FF6961', ring: 'rgba(255,69,58,0.32)' },
   amber:  { base: '#FF9F0A', soft: 'rgba(255,159,10,0.14)', hover: '#FFB340', ring: 'rgba(255,159,10,0.32)' },
   indigo: { base: '#5E5CE6', soft: 'rgba(94,92,230,0.14)',  hover: '#7D7BEC', ring: 'rgba(94,92,230,0.32)' },
+  violet: { base: '#7C5CFF', soft: 'rgba(124,92,255,0.16)', hover: '#9277FF', ring: 'rgba(124,92,255,0.34)' },
 }
 
 export const ACCENT_OPTIONS = [
+  { key: 'violet', label: 'Violet', color: '#7C5CFF' },
   { key: 'blue', label: 'Blue', color: '#0A84FF' },
   { key: 'teal', label: 'Teal', color: '#30B0C7' },
   { key: 'green', label: 'Green', color: '#34C759' },
@@ -40,7 +42,7 @@ export function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', resolveTheme(theme))
 }
 export function applyAccent(key) {
-  const a = ACCENT_DEFS[key] || ACCENT_DEFS.blue
+  const a = ACCENT_DEFS[key] || ACCENT_DEFS.violet
   const el = document.documentElement
   el.style.setProperty('--accent', a.base)
   el.style.setProperty('--accent-soft', a.soft)
@@ -53,7 +55,7 @@ const ThemeContext = createContext(null)
 export function ThemeProvider({ children }) {
   const initial = readSettings()
   const [theme, setThemeState] = useState(initial.theme || 'system')
-  const [accent, setAccentState] = useState(initial.accentColor || 'blue')
+  const [accent, setAccentState] = useState(initial.accentColor || 'violet')
   const [resolved, setResolved] = useState(() => resolveTheme(initial.theme || 'system'))
 
   // Apply on mount + whenever theme/accent change.

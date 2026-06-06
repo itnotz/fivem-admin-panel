@@ -5,8 +5,8 @@ import { Sparkline } from './charts.jsx'
 
 // Tone → wash colour (a faint corner glow that gives each card identity).
 const WASH = {
-  accent: 'var(--accent)', success: 'var(--green)', danger: 'var(--red)',
-  warning: 'var(--amber)', purple: 'var(--purple)', pink: 'var(--pink)', neutral: null,
+  accent: 'var(--accent)', success: 'var(--green)',
+  danger: 'var(--red)', warning: 'var(--amber)', neutral: null,
 }
 
 export function StatCard({ icon, value, label, sub, tone = 'neutral', onClick, trend, spark, className }) {
@@ -25,7 +25,7 @@ export function StatCard({ icon, value, label, sub, tone = 'neutral', onClick, t
       {wash && (
         <span
           aria-hidden
-          className="pointer-events-none absolute -top-10 -right-10 size-28 rounded-full opacity-[0.16] blur-2xl transition-opacity duration-300 group-hover:opacity-30"
+          className="pointer-events-none absolute -top-10 -right-10 size-28 rounded-full opacity-[0.10] blur-2xl transition-opacity duration-300 group-hover:opacity-[0.18]"
           style={{ background: wash }}
         />
       )}

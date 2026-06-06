@@ -83,9 +83,9 @@ export default function Reports() {
   const trend = s.weekTrend || {}
   const statCards = [
     { key: 'total', icon: FileText, tone: 'accent', value: num(s.total), label: 'Total Reports', sub: 'All time' },
-    { key: 'today', icon: Clock, tone: 'purple', value: num(s.today), label: 'Today', sub: 'Reports today', quick: 'today' },
-    { key: 'week', icon: Calendar, tone: 'success', value: num(trend.thisWeek), label: 'This Week', sub: trend.change != null ? `${trend.change > 0 ? '↑' : '↓'}${Math.abs(trend.change)}% vs last week` : 'vs last week', quick: 'week' },
-    { key: 'avg', icon: Timer, tone: 'warning', value: s.avgCloseMinutes != null ? duration(s.avgCloseMinutes) : '—', label: 'Avg Close Time', sub: 'Staff-closed' },
+    { key: 'today', icon: Clock, tone: 'accent', value: num(s.today), label: 'Today', sub: 'Reports today', quick: 'today' },
+    { key: 'week', icon: Calendar, tone: 'accent', value: num(trend.thisWeek), label: 'This Week', sub: trend.change != null ? `${trend.change > 0 ? '↑' : '↓'}${Math.abs(trend.change)}% vs last week` : 'vs last week', quick: 'week' },
+    { key: 'avg', icon: Timer, tone: 'accent', value: s.avgCloseMinutes != null ? duration(s.avgCloseMinutes) : '—', label: 'Avg Close Time', sub: 'Staff-closed' },
     { key: 'self', icon: User, tone: 'neutral', value: `${s.selfClosedPct || 0}%`, label: 'Self-Closed', sub: `${num(s.selfClosedCount)} reports`, quick: 'self' },
   ]
 
@@ -93,7 +93,7 @@ export default function Reports() {
     { key: 'id', header: 'ID', width: 70, render: (r) => <span className="rounded-md bg-hover border border-line px-2 py-0.5 text-[12px] font-bold mono">#{r.id}</span> },
     { key: 'player', header: 'Player', render: (r) => (<div className="min-w-0"><div className="font-semibold text-ink truncate">{r.player_name || '—'}</div>{(r.player_identifier || r.identifier) && <div className="text-[10.5px] text-ink-3 mono truncate max-w-[240px]">{r.player_identifier || r.identifier}</div>}</div>) },
     { key: 'status', header: 'Status', width: 100, render: (r) => <Badge tone={r.status === 'open' ? 'success' : 'neutral'}>{r.status || 'closed'}</Badge> },
-    { key: 'closed_by', header: 'Closed By', render: (r) => isSelfClosed(r) ? <Badge tone="purple">Self-Closed</Badge> : <span className="text-ink-2">{r.closed_by_name || '—'}</span> },
+    { key: 'closed_by', header: 'Closed By', render: (r) => isSelfClosed(r) ? <Badge tone="accent">Self-Closed</Badge> : <span className="text-ink-2">{r.closed_by_name || '—'}</span> },
     { key: 'close', header: 'Close Time', width: 110, render: (r) => r.close_minutes != null ? <Badge tone={closeTone(r.close_minutes)}>{duration(r.close_minutes)}</Badge> : <span className="text-ink-3">—</span> },
     { key: 'created', header: 'Created', width: 160, cellClass: 'text-ink-3 text-[12px]', render: (r) => dateTime(r.created_at) },
   ]

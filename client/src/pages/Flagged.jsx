@@ -111,7 +111,7 @@ export default function Flagged() {
       ),
     },
     { key: 'status', header: 'Status', width: 96, render: (r) => { const s = STATUS[r.flagged] || STATUS[0]; return <Badge tone={s.tone}>{s.label}</Badge> } },
-    { key: 'admin_only', header: 'Admin Only', width: 100, render: (r) => (r.admin_only ? <Badge tone="purple">Admin Only</Badge> : <span className="text-ink-3">—</span>) },
+    { key: 'admin_only', header: 'Admin Only', width: 100, render: (r) => (r.admin_only ? <Badge tone="neutral">Admin Only</Badge> : <span className="text-ink-3">—</span>) },
     { key: 'timestamp', header: 'Flagged At', width: 160, cellClass: 'text-ink-3 text-[12px]', render: (r) => dateTime(r.timestamp) },
     {
       key: 'added_by', header: 'Added By', render: (r) => (

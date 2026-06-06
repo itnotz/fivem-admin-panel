@@ -59,7 +59,7 @@ export default function Inventory() {
 
   const chips = [
     { key: 'all', label: 'All', count: total },
-    { key: 'player', label: 'Players', dot: 'bg-purple' },
+    { key: 'player', label: 'Players', dot: 'bg-accent' },
     { key: 'stash', label: 'Stashes', dot: 'bg-ink-3' },
   ]
 

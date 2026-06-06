@@ -92,9 +92,9 @@ export default function Players() {
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
         <StatCard icon={Users} tone="accent" value={(s.total || 0).toLocaleString()} label="Total Characters" sub="All registered characters" />
-        <StatCard icon={ShieldAlert} tone="danger" value={s.admins || 0} label="Admins" sub="With elevated access" />
+        <StatCard icon={ShieldAlert} tone="accent" value={s.admins || 0} label="Admins" sub="With elevated access" />
         <StatCard icon={Flag} tone="warning" value={s.flagged || 0} label="Flagged" sub="Requires attention" />
-        <StatCard icon={Activity} tone="success" value={s.recently_active || 0} label="Recently Active" sub="Last 7 days" />
+        <StatCard icon={Activity} tone="accent" value={s.recently_active || 0} label="Recently Active" sub="Last 7 days" />
       </div>
 
       <div className="flex items-center gap-2.5 mb-3 flex-wrap">

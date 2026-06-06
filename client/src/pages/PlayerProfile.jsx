@@ -97,7 +97,7 @@ export default function PlayerProfile() {
             </button>
             <div className="flex flex-wrap items-center gap-2 mt-2.5">
               <Badge tone="neutral">{titleCase(p.job || 'unemployed')} · Grade {p.job_grade ?? 0}</Badge>
-              {(p.group || p.group_name) && <Badge tone="purple">{titleCase(p.group || p.group_name)}</Badge>}
+              {(p.group || p.group_name) && <Badge tone="neutral">{titleCase(p.group || p.group_name)}</Badge>}
               {(p.address || p.last_property) && <Badge tone="neutral">{p.address || p.last_property}</Badge>}
             </div>
           </div>
@@ -289,7 +289,7 @@ function FlagsTab({ flags, canDelete, onSaved }) {
   const cols = [
     { key: 'status', header: 'Status', width: 100, render: (f) => { const s = STATUS[f.flagged] || STATUS[0]; return <Badge tone={s[1]}>{s[0]}</Badge> } },
     { key: 'reason', header: 'Reason', render: (f) => <span className="text-ink">{f.reason}</span> },
-    { key: 'admin', header: 'Admin Only', width: 100, render: (f) => f.admin_only ? <Badge tone="purple">Yes</Badge> : <span className="text-ink-3">—</span> },
+    { key: 'admin', header: 'Admin Only', width: 100, render: (f) => f.admin_only ? <Badge tone="neutral">Yes</Badge> : <span className="text-ink-3">—</span> },
     { key: 'date', header: 'Date', width: 160, cellClass: 'text-ink-3 text-[12px]', render: (f) => dateTime(f.timestamp) },
     (canDelete) && { key: 'a', header: '', width: 56, align: 'right', render: (f) => <RowActions><IconButton size="sm" variant="ghost" className="hover:text-danger hover:bg-danger-soft" onClick={() => setDelT(f)} aria-label="Remove"><Trash2 className="size-4" /></IconButton></RowActions> },
   ].filter(Boolean)
@@ -376,7 +376,7 @@ function SimpleTable({ q, columns, empty }) {
 const phoneCols = [
   { key: 'phone_number', header: 'Number', render: (r) => <span className="mono text-ink font-medium">{r.phone_number}</span> },
   { key: 'name', header: 'Name', render: (r) => r.name || '—' },
-  { key: 'social', header: 'Social', render: (r) => (<div className="flex gap-1.5">{r.twitter_username && <Badge tone="accent">@{r.twitter_username}</Badge>}{r.ig_username && <Badge tone="pink">{r.ig_username}</Badge>}{r.dc_username && <Badge tone="neutral">{r.dc_username}</Badge>}</div>) },
+  { key: 'social', header: 'Social', render: (r) => (<div className="flex gap-1.5">{r.twitter_username && <Badge tone="neutral">@{r.twitter_username}</Badge>}{r.ig_username && <Badge tone="neutral">{r.ig_username}</Badge>}{r.dc_username && <Badge tone="neutral">{r.dc_username}</Badge>}</div>) },
   { key: 'last', header: 'Last Seen', width: 150, cellClass: 'text-ink-3 text-[12px]', render: (r) => relativeTime(r.last_seen) },
 ]
 const houseCols = [

@@ -1,0 +1,14 @@
+**/node_modules
+.git
+.gitignore
+client/dist
+server/.env
+server/data
+db
+*.md
+.env
+*.env
+.vscode
+.idea
+Thumbs.db
+.DS_Store

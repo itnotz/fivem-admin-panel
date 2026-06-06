@@ -11,6 +11,9 @@ server/.env
 # Runtime data (staff accounts, password hashes — NEVER commit)
 server/data/
 
+# Database dumps (your data — drop into db/init/ locally; never commit)
+db/init/*.sql
+
 # Build output
 client/dist/
 client/build/

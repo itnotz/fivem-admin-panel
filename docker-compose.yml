@@ -1,0 +1,58 @@
+# FiveM Admin Panel — full stack (panel + database + Cloudflare tunnel)
+# Deploy on any always-on machine (VPS) with:  docker compose up -d --build
+# Configure secrets in a .env file next to this one (copy from .env.example).
+
+services:
+  db:
+    image: mariadb:11
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_PASS:-changeme}
+      MARIADB_DATABASE: ${DB_NAME:-esxlegacy_e86371}
+    volumes:
+      - dbdata:/var/lib/mysql
+      # Any .sql file dropped in ./db/init is imported automatically on FIRST start
+      # (i.e. only while the dbdata volume is empty).
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_USER: ${DB_USER:-root}
+      DB_PASS: ${DB_PASS:-changeme}
+      DB_NAME: ${DB_NAME:-esxlegacy_e86371}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in your .env file}
+      PORT: "3001"
+    volumes:
+      # Persist staff accounts (password hashes) across restarts/rebuilds
+      - staffdata:/app/server/data
+    # Bind to localhost only — public access goes through the Cloudflare tunnel,
+    # not a directly-open port. Handy for `curl localhost:3001` on the VPS.
+    ports:
+      - "127.0.0.1:3001:3001"
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      # Token from Cloudflare Zero Trust > Networks > Tunnels > (your tunnel) > Install.
+      # In that tunnel's Public Hostname, set the service to:  http://app:3001
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?set TUNNEL_TOKEN in your .env file}
+    depends_on:
+      - app
+
+volumes:
+  dbdata:
+  staffdata:

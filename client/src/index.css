@@ -1,0 +1,207 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+@import 'tailwindcss';
+
+/* ════════════════════════════════════════════════════════════════
+   APOLLO NETWORKS — Apple-style design system
+   Light frosted glass · full dark mode · runtime accent
+   Theme switches by [data-theme] on <html>; accent set via CSS vars.
+   ════════════════════════════════════════════════════════════════ */
+
+/* ── Dark (default) value table ─────────────────────────────────── */
+:root,
+[data-theme='dark'] {
+  --canvas:        #0B0B0F;
+  --canvas-2:      #121216;
+  --surface:       rgba(28, 28, 32, 0.72);
+  --surface-solid: #1C1C20;
+  --elevated:      rgba(40, 40, 46, 0.82);
+  --hover:         rgba(255, 255, 255, 0.06);
+  --active:        rgba(255, 255, 255, 0.10);
+
+  --line:          rgba(255, 255, 255, 0.10);
+  --line-strong:   rgba(255, 255, 255, 0.16);
+
+  --ink:           #F5F5F7;
+  --ink-2:         #AEAEB2;
+  --ink-3:         #8E8E93;
+
+  --green:         #34C759;  --green-soft:  rgba(52, 199, 89, 0.16);
+  --red:           #FF453A;  --red-soft:    rgba(255, 69, 58, 0.16);
+  --amber:         #FF9F0A;  --amber-soft:  rgba(255, 159, 10, 0.16);
+  --purple:        #BF5AF2;  --purple-soft: rgba(191, 90, 242, 0.16);
+  --pink:          #FF375F;  --pink-soft:   rgba(255, 55, 95, 0.16);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.40);
+  --shadow:    0 8px 30px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.55);
+
+  --dock-bg:     rgba(30, 30, 36, 0.55);
+  --glass-blur:  22px;
+
+  color-scheme: dark;
+}
+
+/* ── Light value table ──────────────────────────────────────────── */
+[data-theme='light'] {
+  --canvas:        #ECECEE;
+  --canvas-2:      #F5F5F7;
+  --surface:       rgba(255, 255, 255, 0.74);
+  --surface-solid: #FFFFFF;
+  --elevated:      rgba(255, 255, 255, 0.92);
+  --hover:         rgba(0, 0, 0, 0.04);
+  --active:        rgba(0, 0, 0, 0.07);
+
+  --line:          rgba(0, 0, 0, 0.10);
+  --line-strong:   rgba(0, 0, 0, 0.16);
+
+  --ink:           #1D1D1F;
+  --ink-2:         #54545A;
+  --ink-3:         #86868B;
+
+  --green:         #248A3D;  --green-soft:  rgba(36, 138, 61, 0.12);
+  --red:           #D70015;  --red-soft:    rgba(215, 0, 21, 0.10);
+  --amber:         #B25000;  --amber-soft:  rgba(178, 80, 0, 0.10);
+  --purple:        #8944AB;  --purple-soft: rgba(137, 68, 171, 0.12);
+  --pink:          #C9024B;  --pink-soft:   rgba(201, 2, 75, 0.10);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.06);
+  --shadow:    0 8px 30px rgba(0, 0, 0, 0.10);
+  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.16);
+
+  --dock-bg:     rgba(255, 255, 255, 0.55);
+  --glass-blur:  22px;
+
+  color-scheme: light;
+}
+
+/* Accent defaults (overwritten at runtime by ThemeProvider / head script) */
+:root {
+  --accent:       #0A84FF;
+  --accent-soft:  rgba(10, 132, 255, 0.14);
+  --accent-hover: #3B9BFF;
+  --accent-ring:  rgba(10, 132, 255, 0.32);
+}
+
+/* ── Map design tokens → Tailwind utilities (v4 @theme) ──────────── */
+@theme {
+  --color-canvas:       var(--canvas);
+  --color-canvas-2:     var(--canvas-2);
+  --color-surface:      var(--surface);
+  --color-surface-solid: var(--surface-solid);
+  --color-elevated:     var(--elevated);
+  --color-hover:        var(--hover);
+  --color-active:       var(--active);
+
+  --color-line:         var(--line);
+  --color-line-strong:  var(--line-strong);
+
+  --color-ink:          var(--ink);
+  --color-ink-2:        var(--ink-2);
+  --color-ink-3:        var(--ink-3);
+
+  --color-accent:       var(--accent);
+  --color-accent-soft:  var(--accent-soft);
+  --color-accent-hover: var(--accent-hover);
+
+  --color-success:      var(--green);
+  --color-success-soft: var(--green-soft);
+  --color-danger:       var(--red);
+  --color-danger-soft:  var(--red-soft);
+  --color-warning:      var(--amber);
+  --color-warning-soft: var(--amber-soft);
+  --color-purple:       var(--purple);
+  --color-purple-soft:  var(--purple-soft);
+  --color-pink:         var(--pink);
+  --color-pink-soft:    var(--pink-soft);
+
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display',
+               'Inter', ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'SF Mono', 'JetBrains Mono', ui-monospace, 'Menlo', monospace;
+
+  --radius-xs: 6px;
+  --radius-sm: 9px;
+  --radius:    12px;
+  --radius-lg: 16px;
+  --radius-xl: 22px;
+  --radius-2xl: 28px;
+}
+
+/* ── Reset / base ───────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body, #root { height: 100%; }
+
+body {
+  font-family: var(--font-sans);
+  background: var(--canvas);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+::selection { background: var(--accent-soft); color: var(--ink); }
+
+button { font-family: inherit; }
+
+/* Tabular numerals everywhere money/ids appear */
+.tnum { font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--font-mono); }
+
+/* ── Scrollbars (thin, Apple-like) ──────────────────────────────── */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--ink-3) 35%, transparent);
+  border-radius: 99px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--ink-3) 55%, transparent); background-clip: padding-box; }
+
+/* ── Reusable material utilities ────────────────────────────────── */
+@layer components {
+  .glass {
+    background: var(--surface);
+    backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+    border: 1px solid var(--line);
+  }
+  .glass-strong {
+    background: var(--elevated);
+    backdrop-filter: blur(30px) saturate(180%);
+    -webkit-backdrop-filter: blur(30px) saturate(180%);
+    border: 1px solid var(--line);
+  }
+  .card {
+    background: var(--surface);
+    backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+  }
+  .hairline { border-color: var(--line); }
+  .focus-ring:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 4px var(--accent-ring);
+    border-color: var(--accent);
+  }
+}
+
+/* ── Motion primitives ──────────────────────────────────────────── */
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.animate-spin-slow { animation: spin 0.7s linear infinite; }
+.animate-rise { animation: rise-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

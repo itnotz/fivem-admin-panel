@@ -43,7 +43,7 @@ app.use('/api/query-runner',        require('./routes/query-runner'));
 app.use('/api/access-control',     require('./routes/access-control'));
 app.use('/api/reports',            require('./routes/reports'));
 
-// Serve Vue frontend (built to client/dist by Vite)
+// Serve React frontend (built to client/dist by Vite)
 const clientBuild = path.join(__dirname, '../client/dist');
 if (require('fs').existsSync(clientBuild)) {
   app.use(express.static(clientBuild));

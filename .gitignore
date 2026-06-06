@@ -19,6 +19,9 @@ client/dist/
 client/build/
 dist/
 
+# Generated at build time by scripts/gen-build-info.mjs
+client/public/build-info.json
+
 # Logs
 *.log
 npm-debug.log*

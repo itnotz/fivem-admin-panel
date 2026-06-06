@@ -20,6 +20,10 @@ import Housing from '../pages/Housing.jsx'
 import Billing from '../pages/Billing.jsx'
 import Notifications from '../pages/Notifications.jsx'
 import Logs from '../pages/Logs.jsx'
+import SQLBrowser from '../pages/SQLBrowser.jsx'
+import QueryRunner from '../pages/QueryRunner.jsx'
+import ContentAudit from '../pages/ContentAudit.jsx'
+import Settings from '../pages/Settings.jsx'
 
 // Map of routes that have a real (built) React page; everything else → placeholder.
 const BUILT_PAGES = {
@@ -37,6 +41,10 @@ const BUILT_PAGES = {
   '/billing': Billing,
   '/notifications': Notifications,
   '/logs': Logs,
+  '/sql-browser': SQLBrowser,
+  '/query-runner': QueryRunner,
+  '/content-audit': ContentAudit,
+  '/settings': Settings,
 }
 
 export function AppRouter() {

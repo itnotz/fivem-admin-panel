@@ -25,8 +25,8 @@ export function StatCard({ icon, value, label, sub, tone = 'neutral', onClick, t
       {wash && (
         <span
           aria-hidden
-          className="pointer-events-none absolute -top-10 -right-10 size-28 rounded-full opacity-[0.10] blur-2xl transition-opacity duration-300 group-hover:opacity-[0.18]"
-          style={{ background: wash }}
+          className="pointer-events-none absolute inset-0 opacity-60 transition-opacity duration-300 group-hover:opacity-100"
+          style={{ background: `radial-gradient(130px 100px at 100% 0%, color-mix(in srgb, ${wash} 28%, transparent), transparent 72%)` }}
         />
       )}
       <div className="relative flex items-start justify-between mb-3">

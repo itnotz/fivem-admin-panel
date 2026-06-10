@@ -59,7 +59,7 @@ function PageBtn({ active, disabled, children, ...props }) {
       className={cn(
         'min-w-[30px] h-7 px-2 rounded-lg border text-[12px] font-medium transition-colors tnum',
         active
-          ? 'bg-accent text-white border-transparent'
+          ? 'bg-accent text-accent-ink border-transparent'
           : 'bg-transparent text-ink-2 border-line hover:bg-hover hover:text-ink',
         disabled && 'opacity-30 pointer-events-none'
       )}

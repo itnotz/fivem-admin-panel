@@ -2,7 +2,7 @@
 @import 'tailwindcss';
 
 /* ════════════════════════════════════════════════════════════════
-   APOLLO NETWORKS — Apple-style design system
+   BLUEBIRD RP — Apple-style design system
    Light frosted glass · full dark mode · runtime accent
    Theme switches by [data-theme] on <html>; accent set via CSS vars.
    ════════════════════════════════════════════════════════════════ */
@@ -10,11 +10,11 @@
 /* ── Dark (default) value table ─────────────────────────────────── */
 :root,
 [data-theme='dark'] {
-  --canvas:        #0C0B12;
-  --canvas-2:      #131120;
-  --surface:       rgba(27, 24, 39, 0.72);
-  --surface-solid: #1A1726;
-  --elevated:      rgba(40, 35, 56, 0.82);
+  --canvas:        #0A0D14;
+  --canvas-2:      #10141E;
+  --surface:       rgba(22, 27, 38, 0.72);
+  --surface-solid: #161B26;
+  --elevated:      rgba(32, 39, 54, 0.82);
   --hover:         rgba(255, 255, 255, 0.06);
   --active:        rgba(255, 255, 255, 0.10);
 
@@ -37,14 +37,15 @@
 
   --dock-bg:     rgba(30, 30, 36, 0.55);
   --glass-blur:  22px;
+  --grid-dot:    rgba(255, 255, 255, 0.07);
 
   color-scheme: dark;
 }
 
 /* ── Light value table ──────────────────────────────────────────── */
 [data-theme='light'] {
-  --canvas:        #EBEAF0;
-  --canvas-2:      #F4F3F8;
+  --canvas:        #E9ECF2;
+  --canvas-2:      #F4F6FA;
   --surface:       rgba(255, 255, 255, 0.74);
   --surface-solid: #FFFFFF;
   --elevated:      rgba(255, 255, 255, 0.92);
@@ -70,16 +71,18 @@
 
   --dock-bg:     rgba(255, 255, 255, 0.55);
   --glass-blur:  22px;
+  --grid-dot:    rgba(15, 23, 42, 0.08);
 
   color-scheme: light;
 }
 
 /* Accent defaults (overwritten at runtime by ThemeProvider / head script) */
 :root {
-  --accent:       #7C5CFF;
-  --accent-soft:  rgba(124, 92, 255, 0.16);
-  --accent-hover: #9277FF;
-  --accent-ring:  rgba(124, 92, 255, 0.34);
+  --accent:       #8FBFD4;
+  --accent-soft:  rgba(143, 191, 212, 0.16);
+  --accent-hover: #A4CFE0;
+  --accent-ring:  rgba(143, 191, 212, 0.40);
+  --accent-ink:   #0B1016;  /* dark text/glyph color to sit ON the light accent */
 }
 
 /* ── Map design tokens → Tailwind utilities (v4 @theme) ──────────── */
@@ -102,6 +105,7 @@
   --color-accent:       var(--accent);
   --color-accent-soft:  var(--accent-soft);
   --color-accent-hover: var(--accent-hover);
+  --color-accent-ink:   var(--accent-ink);
 
   --color-success:      var(--green);
   --color-success-soft: var(--green-soft);
@@ -181,10 +185,12 @@
     -webkit-backdrop-filter: blur(30px) saturate(180%);
     border: 1px solid var(--line);
   }
+  /* Solid panel (Sentry-style). Deliberately NO backdrop-filter: a translucent
+     glass surface over the near-black canvas caused rectangular GPU clipping
+     artifacts at the rounded corners. A solid surface fixes that and reads
+     cleaner / more "observability dashboard". */
   .card {
-    background: var(--surface);
-    backdrop-filter: blur(var(--glass-blur)) saturate(180%);
-    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+    background: var(--surface-solid);
     border: 1px solid var(--line);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-sm);

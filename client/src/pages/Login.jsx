@@ -6,7 +6,7 @@ import { useAuth } from '../providers/AuthProvider.jsx'
 import { Particles, ScrollVelocityContainer, ScrollVelocityRow } from '../components/ui/index.js'
 import { errMsg } from '../lib/api.js'
 
-const TICKER = ['Secure Access', 'All Actions Audited', 'Encrypted Session', 'Apollo Networks', 'Staff Operations Panel']
+const TICKER = ['Secure Access', 'All Actions Audited', 'Encrypted Session', 'BlueBirdRP', 'Staff Operations Panel']
 
 const DISCORD_ERRORS = {
   not_linked: 'Discord account not linked. Link it in Access Control.',
@@ -65,7 +65,7 @@ export default function Login() {
         style={{
           background:
             'radial-gradient(70% 60% at 50% 30%, var(--accent-soft) 0%, transparent 65%),' +
-            'radial-gradient(50% 50% at 85% 80%, var(--purple-soft) 0%, transparent 60%)',
+            'radial-gradient(50% 50% at 85% 80%, var(--accent-soft) 0%, transparent 60%)',
         }}
       />
       <Particles className="absolute inset-0" quantity={110} ease={70} size={0.5} staticity={40} />
@@ -89,11 +89,9 @@ export default function Login() {
       >
         <div className="glass-strong rounded-[28px] shadow-lg p-8 sm:p-10">
           <div className="flex flex-col items-center text-center mb-7">
-            <div className="size-16 rounded-2xl overflow-hidden bg-white/5 border border-line grid place-items-center mb-4">
-              <img src="/apollo-logo.png" alt="Apollo Networks" className="size-full object-contain p-1.5" />
-            </div>
+            <img src="/bluebird-logo.png" alt="BlueBirdRP" className="size-24 object-contain mb-3" />
             <h1 className="text-[22px] font-bold tracking-tight text-ink">Welcome back</h1>
-            <p className="text-[13px] text-ink-3 mt-1">Sign in to the Apollo Networks panel</p>
+            <p className="text-[13px] text-ink-3 mt-1">Sign in to the BlueBirdRP panel</p>
           </div>
 
           <form onSubmit={submit} className="flex flex-col gap-3.5" autoComplete="off">
@@ -134,7 +132,7 @@ export default function Login() {
 
             <button
               type="submit" disabled={loading}
-              className="mt-1 h-11 rounded-xl bg-accent text-white font-semibold text-[14px] inline-flex items-center justify-center gap-2 hover:bg-accent-hover transition-colors disabled:opacity-50 active:scale-[0.98]"
+              className="mt-1 h-11 rounded-xl bg-accent text-accent-ink font-semibold text-[14px] inline-flex items-center justify-center gap-2 hover:bg-accent-hover transition-colors disabled:opacity-50 active:scale-[0.98]"
             >
               {loading ? <span className="size-4 rounded-full border-2 border-white/40 border-t-white animate-spin-slow" /> : <>Sign In <ArrowRight className="size-4" /></>}
             </button>

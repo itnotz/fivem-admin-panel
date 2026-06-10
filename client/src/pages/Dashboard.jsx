@@ -45,7 +45,7 @@ export default function Dashboard() {
     { icon: AlertTriangle, tone: 'danger', value: num(issues), label: 'DB Alerts', route: '/content-audit' },
   ]
 
-  // Distribution donut: a single-hue violet ramp so it reads as one palette.
+  // Distribution donut: a single-hue accent ramp so it reads as one palette.
   const entitySegments = [
     { label: 'Characters', value: c.players || 0, color: 'var(--accent)' },
     { label: 'Vehicles', value: c.vehicles || 0, color: 'color-mix(in srgb, var(--accent) 64%, #fff)' },
@@ -75,19 +75,23 @@ export default function Dashboard() {
   return (
     <div>
       {/* Hero */}
-      <div className="relative overflow-hidden rounded-3xl border border-line mb-6 bg-canvas-2">
-        <span aria-hidden className="pointer-events-none absolute -top-24 -left-16 size-72 rounded-full blur-3xl opacity-25" style={{ background: 'var(--accent)' }} />
-        <span aria-hidden className="pointer-events-none absolute -top-20 right-8 size-72 rounded-full blur-3xl opacity-[0.12]" style={{ background: 'var(--accent)' }} />
+      <div
+        className="relative overflow-hidden rounded-3xl border border-line mb-6"
+        style={{ background: 'linear-gradient(135deg, color-mix(in srgb, var(--accent) 9%, var(--canvas-2)) 0%, var(--canvas-2) 55%)' }}
+      >
         <AmbientCanvas variant="dashboard" />
-        <div className="relative z-10 px-7 py-8 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.08em] text-accent">
-              <span className="size-1.5 rounded-full bg-accent" />{greet}
+        <div className="relative z-10 px-7 py-8 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <img src="/bluebird-logo.png" alt="BlueBirdRP" className="size-20 object-contain shrink-0" />
+            <div>
+              <div className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.08em] text-accent">
+                <span className="size-1.5 rounded-full bg-accent" />{greet}
+              </div>
+              <h1 className="text-[28px] font-bold tracking-tight text-ink mt-1.5">
+                Welcome back, <span className="text-gradient">{user?.username}</span>
+              </h1>
+              <p className="text-[13px] text-ink-2 mt-1">Here's what's happening across BlueBirdRP today.</p>
             </div>
-            <h1 className="text-[28px] font-bold tracking-tight text-ink mt-1.5">
-              Welcome back, <span className="text-gradient">{user?.username}</span>
-            </h1>
-            <p className="text-[13px] text-ink-2 mt-1">Here's what's happening across Apollo Networks today.</p>
           </div>
           <div className="flex flex-col items-end gap-2">
             <div className="flex items-center gap-1.5 text-[13px] font-medium text-ink-2">

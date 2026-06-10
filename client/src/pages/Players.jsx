@@ -14,7 +14,7 @@ const ADMIN_GROUPS = ['admin', 'superadmin', 'management', 'owner']
 const roleOf = (p) => {
   const g = p.group_name
   if (g === 'admin' || g === 'superadmin') return { label: 'Admin', tone: 'danger' }
-  if (g === 'management' || g === 'owner') return { label: 'Management', tone: 'purple' }
+  if (g === 'management' || g === 'owner') return { label: 'Management', tone: 'accent' }
   return { label: 'User', tone: 'neutral' }
 }
 const isRecent = (d) => { const t = d ? new Date(String(d).replace(' ', 'T')).getTime() : NaN; return !isNaN(t) && Date.now() - t < 86400_000 }

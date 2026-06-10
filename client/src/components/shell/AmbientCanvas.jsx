@@ -128,7 +128,7 @@ export function AmbientCanvas({ variant = 'login', className = '' }) {
       style={{
         background:
           'radial-gradient(70% 60% at 50% 30%, var(--accent-soft) 0%, transparent 65%),' +
-          'radial-gradient(50% 50% at 85% 80%, var(--purple-soft) 0%, transparent 60%)',
+          'radial-gradient(50% 50% at 85% 80%, var(--accent-soft) 0%, transparent 60%)',
       }}
     />
   )

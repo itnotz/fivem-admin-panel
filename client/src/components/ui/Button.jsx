@@ -2,7 +2,7 @@ import { forwardRef } from 'react'
 import { cn } from '../../lib/cn.js'
 
 const VARIANTS = {
-  primary: 'bg-accent text-white border-transparent hover:bg-accent-hover shadow-sm',
+  primary: 'bg-accent text-accent-ink border-transparent hover:bg-accent-hover shadow-sm',
   secondary: 'bg-elevated text-ink border-line hover:bg-hover hover:border-line-strong',
   ghost: 'bg-transparent text-ink-2 border-transparent hover:bg-hover hover:text-ink',
   outline: 'bg-transparent text-ink border-line hover:bg-hover hover:border-line-strong',

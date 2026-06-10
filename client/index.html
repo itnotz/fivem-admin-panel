@@ -5,7 +5,7 @@
     <link rel="icon" type="image/png" href="/logo.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
-    <title>Apollo Networks · Admin</title>
+    <title>BlueBirdRP · Admin</title>
     <!-- Theme init runs before the bundle to prevent a flash of the wrong theme.
          Mirrors composables/useTheme.js: reads localStorage `apollo_settings`. -->
     <script>
@@ -19,12 +19,11 @@
           }
           document.documentElement.setAttribute('data-theme', resolved || 'dark')
           var ACCENTS = {
-            blue:   { base:'#0A84FF', soft:'rgba(10,132,255,0.14)',  hover:'#3B9BFF', ring:'rgba(10,132,255,0.32)' },
+            blue:   { base:'#8FBFD4', soft:'rgba(143,191,212,0.16)', hover:'#A4CFE0', ring:'rgba(143,191,212,0.40)' },
             teal:   { base:'#30B0C7', soft:'rgba(48,176,199,0.14)',  hover:'#5AC8DA', ring:'rgba(48,176,199,0.32)' },
             green:  { base:'#34C759', soft:'rgba(52,199,89,0.14)',   hover:'#4CD964', ring:'rgba(52,199,89,0.32)' },
             red:    { base:'#FF453A', soft:'rgba(255,69,58,0.14)',   hover:'#FF6961', ring:'rgba(255,69,58,0.32)' },
-            amber:  { base:'#FF9F0A', soft:'rgba(255,159,10,0.14)',  hover:'#FFB340', ring:'rgba(255,159,10,0.32)' },
-            indigo: { base:'#5E5CE6', soft:'rgba(94,92,230,0.14)',   hover:'#7D7BEC', ring:'rgba(94,92,230,0.32)' }
+            amber:  { base:'#FF9F0A', soft:'rgba(255,159,10,0.14)',  hover:'#FFB340', ring:'rgba(255,159,10,0.32)' }
           }
           var a = ACCENTS[s.accentColor] || ACCENTS.blue
           var el = document.documentElement

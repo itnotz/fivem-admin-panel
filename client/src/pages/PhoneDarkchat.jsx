@@ -40,7 +40,7 @@ export default function PhoneDarkchat() {
   const msgCols = [
     { key: 'sender', header: 'Sender', width: 200, render: (r) => <div>{r.sender_name && <div className="text-[12.5px] font-medium text-ink">{r.sender_name}</div>}<div className="mono text-[11px] text-ink-3">{r.sender}</div></div> },
     { key: 'content', header: 'Message', render: (r) => <span className="text-ink-2">{r.content || '—'}</span> },
-    { key: 'channel', header: 'Channel', width: 140, render: (r) => r.channel ? <Badge tone="purple"># {r.channel}</Badge> : <span className="text-ink-3">—</span> },
+    { key: 'channel', header: 'Channel', width: 140, render: (r) => r.channel ? <Badge tone="neutral"># {r.channel}</Badge> : <span className="text-ink-3">—</span> },
     { key: 'time', header: 'Time', width: 150, cellClass: 'text-ink-3 text-[12px]', render: (r) => dateTime(r.created_at || r.timestamp) },
     (canEdit || canDelete) && { key: 'a', header: '', width: 84, align: 'right', render: (r) => <RowActions>{canEdit && <IconButton size="sm" onClick={() => { setMsgContent(r.content || ''); setEditMsg(r) }}><Pencil className="size-4" /></IconButton>}{canDelete && <IconButton size="sm" variant="ghost" className="hover:text-danger hover:bg-danger-soft" onClick={() => setDelMsg(r)}><Trash2 className="size-4" /></IconButton>}</RowActions> },
   ].filter(Boolean)
@@ -59,7 +59,7 @@ export default function PhoneDarkchat() {
       {tab !== 'channels' && (
         <div className="flex items-center gap-3 mb-4 flex-wrap">
           <SearchInput value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tab === 'messages' ? 'Search message or sender…' : 'Search username, owner…'} />
-          {tab === 'messages' && channel && <Badge tone="purple"># {channel}<button onClick={() => setChannel('')} className="ml-1 text-ink-3 hover:text-ink">✕</button></Badge>}
+          {tab === 'messages' && channel && <Badge tone="accent"># {channel}<button onClick={() => setChannel('')} className="ml-1 text-ink-3 hover:text-ink">✕</button></Badge>}
         </div>
       )}
 
@@ -81,7 +81,7 @@ export default function PhoneDarkchat() {
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
               {(chanQ.data.rows || []).map((c) => (
                 <button key={c.name} onClick={() => { setChannel(c.name); setTab('messages') }} className="rounded-xl border border-line p-3 text-left hover:bg-hover hover:border-line-strong transition-colors">
-                  <div className="flex items-center gap-2"><Hash className="size-4 text-purple shrink-0" /><span className="font-semibold text-ink truncate">{c.name}</span></div>
+                  <div className="flex items-center gap-2"><Hash className="size-4 text-accent shrink-0" /><span className="font-semibold text-ink truncate">{c.name}</span></div>
                   {(c.message_count != null || c.msg_count != null) && <div className="text-[11.5px] text-ink-3 mt-1">{num(c.message_count ?? c.msg_count)} messages</div>}
                 </button>
               ))}

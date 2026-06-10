@@ -1,7 +1,7 @@
 import { useId } from 'react'
 
-/** Smooth area sparkline. data: number[]. */
-export function Sparkline({ data = [], width = 280, height = 56, stroke = 'var(--accent)', className }) {
+/** Smooth area sparkline with a soft glow on the line. data: number[]. */
+export function Sparkline({ data = [], width = 280, height = 56, stroke = 'var(--accent)', fill = true, className }) {
   if (!data.length) return <div className={className} style={{ height }} />
   const max = Math.max(...data, 1)
   const min = Math.min(...data, 0)
@@ -11,28 +11,44 @@ export function Sparkline({ data = [], width = 280, height = 56, stroke = 'var(-
   const line = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ')
   const area = `${line} L${width},${height} L0,${height} Z`
   const gid = useId()
+  const fid = useId()
   return (
     <svg width="100%" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" className={className}>
       <defs>
         <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={stroke} stopOpacity="0.28" />
+          <stop offset="0%" stopColor={stroke} stopOpacity="0.30" />
           <stop offset="100%" stopColor={stroke} stopOpacity="0" />
         </linearGradient>
+        <filter id={fid} x="-10%" y="-40%" width="120%" height="200%">
+          <feDropShadow dx="0" dy="1.5" stdDeviation="2.5" floodColor={stroke} floodOpacity="0.45" />
+        </filter>
       </defs>
-      <path d={area} fill={`url(#${gid})`} />
-      <path d={line} fill="none" stroke={stroke} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      {fill && <path d={area} fill={`url(#${gid})`} />}
+      <path
+        d={line} fill="none" stroke={stroke} strokeWidth="2.4"
+        strokeLinecap="round" strokeLinejoin="round"
+        vectorEffect="non-scaling-stroke" filter={`url(#${fid})`}
+      />
     </svg>
   )
 }
 
-/** Vertical mini bar chart. data: number[]; labels optional. */
+/** Vertical mini bar chart with gradient bars. data: number[]; labels optional. */
 export function MiniBars({ data = [], labels = [], color = 'var(--accent)', height = 88, className }) {
   const max = Math.max(...data, 1)
   return (
     <div className={`flex items-end gap-1.5 ${className || ''}`} style={{ height }}>
       {data.map((v, i) => (
-        <div key={i} className="flex-1 flex flex-col items-center gap-1 min-w-0">
-          <div className="w-full rounded-t-md transition-all" style={{ height: `${Math.max(4, (v / max) * (height - 18))}px`, background: color, opacity: 0.85 }} title={`${labels[i] ?? ''}: ${v}`} />
+        <div key={i} className="group/bar flex-1 flex flex-col items-center gap-1 min-w-0">
+          <div
+            className="w-full rounded-md transition-all duration-200 group-hover/bar:brightness-110"
+            style={{
+              height: `${Math.max(4, (v / max) * (height - 18))}px`,
+              background: `linear-gradient(to top, ${color}, color-mix(in srgb, ${color} 50%, #fff))`,
+              boxShadow: `0 2px 8px -3px color-mix(in srgb, ${color} 65%, transparent)`,
+            }}
+            title={`${labels[i] ?? ''}: ${v}`}
+          />
           {labels[i] && <span className="text-[9px] text-ink-3 truncate w-full text-center">{labels[i]}</span>}
         </div>
       ))}
@@ -40,22 +56,29 @@ export function MiniBars({ data = [], labels = [], color = 'var(--accent)', heig
   )
 }
 
-/** Donut chart. segments: {value, color, label}[]. */
-export function Donut({ segments = [], size = 132, thickness = 16, centerLabel, centerSub }) {
+/** Donut chart with rounded, separated arcs. segments: {value, color, label}[]. */
+export function Donut({ segments = [], size = 132, thickness = 17, centerLabel, centerSub }) {
   const total = segments.reduce((a, s) => a + s.value, 0) || 1
   const r = (size - thickness) / 2
   const c = size / 2
   const circ = 2 * Math.PI * r
+  const gap = total > 1 ? circ * 0.014 : 0
   let offset = 0
   return (
     <div className="flex items-center gap-5">
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90 shrink-0">
+      <svg
+        width={size} height={size} viewBox={`0 0 ${size} ${size}`}
+        className="-rotate-90 shrink-0" style={{ filter: 'drop-shadow(0 3px 5px rgba(0,0,0,0.20))' }}
+      >
         <circle cx={c} cy={c} r={r} fill="none" stroke="var(--line)" strokeWidth={thickness} />
         {segments.map((seg, i) => {
           const len = (seg.value / total) * circ
+          const draw = Math.max(0, len - gap)
           const el = (
-            <circle key={i} cx={c} cy={c} r={r} fill="none" stroke={seg.color} strokeWidth={thickness}
-              strokeDasharray={`${len} ${circ - len}`} strokeDashoffset={-offset} strokeLinecap="butt" />
+            <circle
+              key={i} cx={c} cy={c} r={r} fill="none" stroke={seg.color} strokeWidth={thickness}
+              strokeDasharray={`${draw} ${circ - draw}`} strokeDashoffset={-offset} strokeLinecap="round"
+            />
           )
           offset += len
           return el

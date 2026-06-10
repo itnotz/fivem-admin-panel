@@ -65,7 +65,7 @@ export default function Billing() {
 
   const chips = [
     { key: 'all', label: 'All', count: total },
-    { key: 'billing', label: 'Billing', dot: 'bg-purple' },
+    { key: 'billing', label: 'Billing', dot: 'bg-ink-3' },
     { key: 'invoice', label: 'Invoices', dot: 'bg-accent' },
   ]
   const columns = [

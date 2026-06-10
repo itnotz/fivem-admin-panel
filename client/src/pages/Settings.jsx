@@ -125,8 +125,8 @@ function About() {
       <CardHeader title="About" />
       <CardBody className="flex flex-col gap-4">
         <div className="flex items-center gap-3">
-          <div className="size-12 rounded-2xl overflow-hidden bg-white/5 border border-line grid place-items-center"><img src="/apollo-logo.png" alt="" className="size-full object-contain p-1" /></div>
-          <div><div className="text-[16px] font-bold text-ink">Apollo Networks Admin</div><div className="text-[12.5px] text-ink-3">Staff Administration Portal</div></div>
+          <div className="size-12 grid place-items-center"><img src="/bluebird-logo.png" alt="BlueBirdRP" className="size-full object-contain" /></div>
+          <div><div className="text-[16px] font-bold text-ink">BlueBirdRP Admin</div><div className="text-[12.5px] text-ink-3">Staff Administration Portal</div></div>
         </div>
         <div className="flex flex-col gap-2.5 text-[13px]">
           <Row label="Interface" value="React · Apple-style rebuild" />

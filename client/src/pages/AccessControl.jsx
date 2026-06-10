@@ -80,8 +80,8 @@ function Overview({ staff, roles, invites, sessions, events, roleLabel, roleColo
     <div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
         <StatCard icon={Users} tone="accent" value={staff.length} label="Staff Accounts" sub={`${staff.filter((s) => !s.disabled).length} active`} />
-        <StatCard icon={ShieldCheck} tone="purple" value={roles.length} label="Roles" sub="Configured groups" />
-        <StatCard icon={MonitorSmartphone} tone="success" value={activeSessions} label="Active Sessions" sub="Currently signed in" />
+        <StatCard icon={ShieldCheck} tone="accent" value={roles.length} label="Roles" sub="Configured groups" />
+        <StatCard icon={MonitorSmartphone} tone="accent" value={activeSessions} label="Active Sessions" sub="Currently signed in" />
         <StatCard icon={Plus} tone="warning" value={invites.length} label="Pending Invites" sub="Awaiting signup" />
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
@@ -326,7 +326,7 @@ function Sessions({ sessions, loading, canEdit, qc, toast }) {
   return (
     <div>
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 mb-5">
-        <StatCard icon={MonitorSmartphone} tone="success" value={active.length} label="Active Sessions" sub="Currently signed in" />
+        <StatCard icon={MonitorSmartphone} tone="accent" value={active.length} label="Active Sessions" sub="Currently signed in" />
         <StatCard icon={Users} tone="accent" value={new Set(active.map((s) => s.username)).size} label="Signed-in Users" sub="Unique accounts" />
         <StatCard icon={ScrollText} tone="neutral" value={sessions.length} label="Total Sessions" sub="Including revoked" />
       </div>

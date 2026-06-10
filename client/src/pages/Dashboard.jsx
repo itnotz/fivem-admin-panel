@@ -1,47 +1,58 @@
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
-  Users, Car, Home, Smartphone, Flag, AlertTriangle, Package, FileText,
+  Users, Car, Home, Smartphone, Flag, AlertTriangle, FileText,
   Database, ScanSearch, ChevronRight, Activity, TrendingUp, Clock,
+  PieChart, ShieldAlert, HeartPulse, Trophy, History, Compass,
+  CalendarClock, UserPlus, Radio,
 } from 'lucide-react'
 import api from '../lib/api.js'
 import { useAuth } from '../providers/AuthProvider.jsx'
 import { AmbientCanvas } from '../components/shell/AmbientCanvas.jsx'
-import { StatCard, Card, CardHeader, CardBody, Badge, Avatar, Loading } from '../components/ui/index.js'
+import { StatCard, Card, CardHeader, CardBody, Badge, Avatar, Loading, IconTile, AnimatedList } from '../components/ui/index.js'
 import { Sparkline, MiniBars, Donut } from '../components/ui/charts.jsx'
 import { money, num, relativeTime, duration } from '../lib/format.js'
 
 const SEV = { high: 'danger', medium: 'warning', low: 'neutral' }
-const HEALTH_TONE = { ok: 'success', warn: 'warning', issue: 'danger', unknown: 'neutral' }
+// Soft accent chip for small inline icons (kept uniform — brand, not rainbow).
+const softChip = { background: 'var(--accent-soft)', color: 'var(--accent)' }
 
 export default function Dashboard() {
   const navigate = useNavigate()
   const { user } = useAuth()
   const { data: sum, isLoading } = useQuery({ queryKey: ['dash-summary'], queryFn: () => api.get('/dashboard/summary').then((r) => r.data) })
   const { data: rep } = useQuery({ queryKey: ['dash-reports'], queryFn: () => api.get('/dashboard/report-widgets').then((r) => r.data) })
+  const { data: feed = [] } = useQuery({ queryKey: ['notifications'], queryFn: () => api.get('/notifications').then((r) => r.data), refetchInterval: 60_000 })
 
   if (isLoading) return <Loading label="Loading dashboard" />
   const c = sum?.counts || {}
   const health = sum?.health || []
   const issues = health.filter((h) => h.status === 'issue' || h.status === 'warn').length
-  const hour = new Date().getHours()
+  const now = new Date()
+  const hour = now.getHours()
   const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
+  const dateStr = now.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
+  const timeStr = now.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 
+  // Decorative metrics share the brand accent; only Flags + Alerts carry a
+  // semantic colour, because they actually signal "needs attention".
   const kpis = [
     { icon: Users, tone: 'accent', value: num(c.players), label: 'Characters', route: '/players' },
-    { icon: Car, tone: 'purple', value: num(c.vehicles), label: 'Vehicles', route: '/vehicles' },
-    { icon: Home, tone: 'success', value: num(c.houses), label: 'Properties', route: '/housing' },
-    { icon: Smartphone, tone: 'neutral', value: num(c.phones), label: 'Phones', route: '/phones' },
+    { icon: Car, tone: 'accent', value: num(c.vehicles), label: 'Vehicles', route: '/vehicles' },
+    { icon: Home, tone: 'accent', value: num(c.houses), label: 'Properties', route: '/housing' },
+    { icon: Smartphone, tone: 'accent', value: num(c.phones), label: 'Phones', route: '/phones' },
     { icon: Flag, tone: 'warning', value: num(c.activeFlags), label: 'Active Flags', route: '/flagged' },
     { icon: AlertTriangle, tone: 'danger', value: num(issues), label: 'DB Alerts', route: '/content-audit' },
   ]
 
+  // Distribution donut: a single-hue accent ramp so it reads as one palette.
   const entitySegments = [
     { label: 'Characters', value: c.players || 0, color: 'var(--accent)' },
-    { label: 'Vehicles', value: c.vehicles || 0, color: 'var(--purple)' },
-    { label: 'Properties', value: c.houses || 0, color: 'var(--green)' },
-    { label: 'Phones', value: c.phones || 0, color: 'var(--amber)' },
+    { label: 'Vehicles', value: c.vehicles || 0, color: 'color-mix(in srgb, var(--accent) 64%, #fff)' },
+    { label: 'Properties', value: c.houses || 0, color: 'color-mix(in srgb, var(--accent) 40%, var(--ink-3))' },
+    { label: 'Phones', value: c.phones || 0, color: 'var(--ink-3)' },
   ]
+  // Status donut stays semantic (the colours mean something here).
   const sb = rep?.statusBreakdown || {}
   const statusSegments = [
     { label: 'Closed', value: sb.closed || 0, color: 'var(--green)' },
@@ -64,17 +75,32 @@ export default function Dashboard() {
   return (
     <div>
       {/* Hero */}
-      <div className="relative overflow-hidden rounded-3xl border border-line mb-6">
+      <div
+        className="relative overflow-hidden rounded-3xl border border-line mb-6"
+        style={{ background: 'linear-gradient(135deg, color-mix(in srgb, var(--accent) 9%, var(--canvas-2)) 0%, var(--canvas-2) 55%)' }}
+      >
         <AmbientCanvas variant="dashboard" />
-        <div className="relative z-10 px-7 py-7 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <div className="text-[13px] text-ink-3 font-medium">{greet}</div>
-            <h1 className="text-[26px] font-bold tracking-tight text-ink mt-0.5">Welcome back, {user?.username}</h1>
-            <p className="text-[13px] text-ink-2 mt-1">Here's what's happening across Apollo Networks today.</p>
+        <div className="relative z-10 px-7 py-8 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <img src="/bluebird-logo.png" alt="BlueBirdRP" className="size-20 object-contain shrink-0" />
+            <div>
+              <div className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.08em] text-accent">
+                <span className="size-1.5 rounded-full bg-accent" />{greet}
+              </div>
+              <h1 className="text-[28px] font-bold tracking-tight text-ink mt-1.5">
+                Welcome back, <span className="text-gradient">{user?.username}</span>
+              </h1>
+              <p className="text-[13px] text-ink-2 mt-1">Here's what's happening across BlueBirdRP today.</p>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            <Badge tone="success" dot>Database Online</Badge>
-            <Badge tone={issues ? 'warning' : 'neutral'}>{issues ? `${issues} health alert${issues !== 1 ? 's' : ''}` : 'All systems normal'}</Badge>
+          <div className="flex flex-col items-end gap-2">
+            <div className="flex items-center gap-1.5 text-[13px] font-medium text-ink-2">
+              <CalendarClock className="size-4 text-ink-3" />{dateStr} · {timeStr}
+            </div>
+            <div className="flex items-center gap-2">
+              <Badge tone="success" dot>Database Online</Badge>
+              <Badge tone={issues ? 'warning' : 'neutral'}>{issues ? `${issues} health alert${issues !== 1 ? 's' : ''}` : 'All systems normal'}</Badge>
+            </div>
           </div>
         </div>
       </div>
@@ -91,7 +117,7 @@ export default function Dashboard() {
         <div className="xl:col-span-2 flex flex-col gap-5">
           {/* Reports overview */}
           <Card className="p-0 overflow-hidden">
-            <CardHeader title="Reports Overview" subtitle="Player report activity" aside={<Badge tone="accent">{num(rep?.openReports || 0)} open</Badge>} />
+            <CardHeader icon={FileText} title="Reports Overview" subtitle="Player report activity" aside={<Badge tone="accent">{num(rep?.openReports || 0)} open</Badge>} />
             <CardBody>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-5">
                 <Metric icon={FileText} label="Today" value={num(rep?.today || 0)} />
@@ -116,25 +142,25 @@ export default function Dashboard() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             <Card className="p-0">
-              <CardHeader title="Entity Distribution" />
+              <CardHeader icon={PieChart} title="Entity Distribution" />
               <CardBody><Donut segments={entitySegments} centerLabel={num((c.players || 0) + (c.vehicles || 0) + (c.houses || 0) + (c.phones || 0))} centerSub="total records" /></CardBody>
             </Card>
             <Card className="p-0">
-              <CardHeader title="Reports by Status" />
+              <CardHeader icon={Activity} title="Reports by Status" />
               <CardBody><Donut segments={statusSegments} centerLabel={num(statusSegments.reduce((a, s) => a + s.value, 0))} centerSub="reports" /></CardBody>
             </Card>
           </div>
 
           {/* DB health */}
           <Card className="p-0">
-            <CardHeader title="Database Health" subtitle="Integrity checks" />
+            <CardHeader icon={HeartPulse} title="Database Health" subtitle="Integrity checks" />
             <CardBody>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 {health.map((h) => (
-                  <button key={h.key} onClick={() => h.route && navigate(h.route)} className="text-left rounded-xl border border-line p-3 hover:bg-hover transition-colors">
+                  <button key={h.key} onClick={() => h.route && navigate(h.route)} className="text-left rounded-xl border border-line p-3 hover:bg-hover hover:border-line-strong transition-colors">
                     <div className="flex items-center justify-between">
                       <span className="text-[12.5px] font-medium text-ink truncate">{h.label}</span>
-                      <span className={`size-2 rounded-full bg-${HEALTH_TONE[h.status]}`} style={{ background: `var(--${h.status === 'ok' ? 'green' : h.status === 'warn' ? 'amber' : h.status === 'issue' ? 'red' : 'ink-3'})` }} />
+                      <span className="size-2 rounded-full" style={{ background: `var(--${h.status === 'ok' ? 'green' : h.status === 'warn' ? 'amber' : h.status === 'issue' ? 'red' : 'ink-3'})` }} />
                     </div>
                     <div className="text-[20px] font-bold tnum text-ink mt-1">{num(h.count)}</div>
                   </button>
@@ -147,23 +173,36 @@ export default function Dashboard() {
         {/* Right sidebar */}
         <div className="flex flex-col gap-5">
           <Card className="p-0">
-            <CardHeader title="Today at a Glance" />
-            <CardBody className="flex flex-col gap-3">
-              <Glance label="New Characters" value={sum?.glance?.newChars} />
-              <Glance label="Vehicle Changes" value={sum?.glance?.vehicleEdits} />
-              <Glance label="Property Changes" value={sum?.glance?.propertyEdits} />
-              <Glance label="Staff Edits" value={sum?.glance?.staffEdits} />
-              <Glance label="Health Issues" value={sum?.glance?.issues} tone="warning" />
+            <CardHeader icon={Radio} title="Live Activity" subtitle="Latest broadcasts" aside={<Badge tone="accent" dot>Live</Badge>} />
+            <CardBody>
+              {feed.length === 0 ? (
+                <div className="text-[13px] text-ink-3 py-2">No recent activity.</div>
+              ) : (
+                <AnimatedList delay={700}>
+                  {feed.slice(0, 6).map((n) => <ActivityItem key={n.id} n={n} />)}
+                </AnimatedList>
+              )}
             </CardBody>
           </Card>
 
           <Card className="p-0">
-            <CardHeader title="Risk Watchlist" />
+            <CardHeader icon={CalendarClock} title="Today at a Glance" />
+            <CardBody className="flex flex-col gap-3">
+              <Glance icon={UserPlus} label="New Characters" value={sum?.glance?.newChars} />
+              <Glance icon={Car} label="Vehicle Changes" value={sum?.glance?.vehicleEdits} />
+              <Glance icon={Home} label="Property Changes" value={sum?.glance?.propertyEdits} />
+              <Glance icon={ShieldAlert} label="Staff Edits" value={sum?.glance?.staffEdits} />
+              <Glance icon={AlertTriangle} label="Health Issues" value={sum?.glance?.issues} alert />
+            </CardBody>
+          </Card>
+
+          <Card className="p-0">
+            <CardHeader icon={ShieldAlert} title="Risk Watchlist" />
             <CardBody className="flex flex-col gap-2.5">
               {(sum?.watchlist || []).length === 0 && <div className="text-[13px] text-ink-3">Nothing flagged.</div>}
               {(sum?.watchlist || []).map((w) => (
                 <button key={w.key} onClick={() => w.route && navigate(w.route)} className="text-left flex items-start gap-3 rounded-xl p-2.5 -mx-1 hover:bg-hover transition-colors">
-                  <span className={`mt-1 size-2 rounded-full shrink-0`} style={{ background: `var(--${w.severity === 'high' ? 'red' : w.severity === 'medium' ? 'amber' : 'ink-3'})` }} />
+                  <span className="mt-1 size-2 rounded-full shrink-0" style={{ background: `var(--${w.severity === 'high' ? 'red' : w.severity === 'medium' ? 'amber' : 'ink-3'})` }} />
                   <span className="min-w-0 flex-1">
                     <span className="block text-[13px] font-semibold text-ink">{w.title}</span>
                     <span className="block text-[12px] text-ink-3">{w.desc}</span>
@@ -175,21 +214,21 @@ export default function Dashboard() {
           </Card>
 
           <Card className="p-0">
-            <CardHeader title="Richest Characters" />
+            <CardHeader icon={Trophy} title="Richest Characters" />
             <CardBody className="flex flex-col gap-1">
               {(sum?.topRich || []).map((p, i) => (
                 <button key={p.identifier} onClick={() => navigate(`/players/${encodeURIComponent(p.identifier)}`)} className="flex items-center gap-3 rounded-xl p-2 -mx-1 hover:bg-hover transition-colors text-left">
-                  <span className="w-5 text-center text-[12px] font-bold text-ink-3 tnum">{i + 1}</span>
+                  <span className="w-5 text-center text-[12px] font-bold tnum" style={{ color: i === 0 ? 'var(--accent)' : 'var(--ink-3)' }}>{i + 1}</span>
                   <Avatar name={p.name} size="sm" />
                   <span className="flex-1 text-[13px] font-medium text-ink truncate">{p.name}</span>
-                  <span className="text-[12.5px] font-semibold text-success tnum">{money(p.bank + (p.cash || 0))}</span>
+                  <span className="text-[12.5px] font-semibold text-ink tnum">{money(p.bank + (p.cash || 0))}</span>
                 </button>
               ))}
             </CardBody>
           </Card>
 
           <Card className="p-0">
-            <CardHeader title="Recently Viewed" />
+            <CardHeader icon={History} title="Recently Viewed" />
             <CardBody className="flex flex-col gap-1">
               {(sum?.recentViews || []).map((v, i) => (
                 <button key={i} onClick={() => v.identifier && navigate(`/players/${encodeURIComponent(v.identifier)}`)} className="flex items-center gap-3 rounded-xl p-2 -mx-1 hover:bg-hover transition-colors text-left">
@@ -208,13 +247,14 @@ export default function Dashboard() {
 
       {/* Shortcuts */}
       <Card className="p-0 mt-5">
-        <CardHeader title="Investigation Shortcuts" />
+        <CardHeader icon={Compass} title="Investigation Shortcuts" />
         <CardBody>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {shortcuts.map((s) => (
-              <button key={s.label} onClick={() => navigate(s.route)} className="flex items-center gap-3 rounded-xl border border-line p-3 hover:bg-hover hover:border-line-strong transition-colors text-left">
-                <span className="grid place-items-center size-9 rounded-lg bg-accent-soft text-accent shrink-0"><s.icon className="size-[18px]" /></span>
+              <button key={s.label} onClick={() => navigate(s.route)} className="group flex items-center gap-3 rounded-xl border border-line p-3 hover:bg-hover hover:border-line-strong transition-colors text-left">
+                <IconTile icon={s.icon} size="sm" />
                 <span className="text-[13px] font-medium text-ink">{s.label}</span>
+                <ChevronRight className="size-4 text-ink-3 ml-auto opacity-0 group-hover:opacity-100 transition-opacity" />
               </button>
             ))}
           </div>
@@ -224,23 +264,39 @@ export default function Dashboard() {
   )
 }
 
+const FEED_DOT = { info: 'bg-accent', warning: 'bg-warning', urgent: 'bg-danger' }
+function ActivityItem({ n }) {
+  return (
+    <div className="w-full flex items-start gap-2.5 rounded-xl border border-line bg-surface/50 px-3 py-2.5">
+      <span className={`mt-1.5 size-1.5 rounded-full shrink-0 ${FEED_DOT[n.priority] || 'bg-ink-3'}`} />
+      <span className="min-w-0 flex-1">
+        <span className="block text-[12.5px] font-semibold text-ink truncate">{n.title}</span>
+        <span className="block text-[12px] text-ink-3 line-clamp-1">{n.message}</span>
+        <span className="block text-[11px] text-ink-3 mt-0.5">{relativeTime(n.created_at)}</span>
+      </span>
+    </div>
+  )
+}
+
 function Metric({ icon: Icon, label, value, delta, small }) {
   return (
     <div className="rounded-xl border border-line p-3">
-      <div className="flex items-center gap-1.5 text-ink-3 mb-1.5">
-        <Icon className="size-3.5" />
-        <span className="text-[11px] font-semibold uppercase tracking-wide">{label}</span>
+      <div className="flex items-center gap-2 mb-1.5">
+        <span className="grid place-items-center size-6 rounded-md shrink-0" style={softChip}><Icon className="size-3.5" /></span>
+        <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-3">{label}</span>
       </div>
       <div className={`font-bold text-ink ${small ? 'text-[15px] truncate' : 'text-[22px] tnum'}`}>{value}</div>
       {delta != null && <div className={`text-[11px] font-semibold ${delta >= 0 ? 'text-success' : 'text-danger'}`}>{delta >= 0 ? '+' : ''}{delta}% vs last week</div>}
     </div>
   )
 }
-function Glance({ label, value, tone }) {
+
+function Glance({ icon: Icon, label, value, alert }) {
   return (
-    <div className="flex items-center justify-between">
-      <span className="text-[13px] text-ink-2">{label}</span>
-      <span className={`text-[14px] font-bold tnum ${tone === 'warning' ? 'text-warning' : 'text-ink'}`}>{value ?? '—'}</span>
+    <div className="flex items-center gap-2.5">
+      <span className="grid place-items-center size-7 rounded-lg shrink-0" style={softChip}><Icon className="size-3.5" /></span>
+      <span className="text-[13px] text-ink-2 flex-1">{label}</span>
+      <span className={`text-[14px] font-bold tnum ${alert && value ? 'text-warning' : 'text-ink'}`}>{value ?? '—'}</span>
     </div>
   )
 }

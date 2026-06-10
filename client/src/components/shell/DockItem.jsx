@@ -1,32 +1,21 @@
-import { useRef } from 'react'
-import { motion, useMotionValue, useSpring, useTransform } from 'framer-motion'
+import { motion } from 'framer-motion'
 import * as RTooltip from '@radix-ui/react-tooltip'
 import { cn } from '../../lib/cn.js'
 
 /**
- * One dock icon with macOS pointer-distance magnification.
- * Magnification is driven entirely by motion values (no React re-render on move).
+ * One dock icon — fixed size with a quiet hover (background + icon tint).
+ * The macOS pointer-magnification was intentionally removed for a calmer,
+ * classier feel; the only motion left is the shared-layout active dot.
  */
-export function DockItem({ dest, active, onClick, mouseX, reducedMotion, baseSize = 46, maxSize = 68 }) {
-  const ref = useRef(null)
+export function DockItem({ dest, active, onClick, size = 46 }) {
   const Icon = dest.icon
-
-  // distance from cursor to this item's horizontal center
-  const distance = useTransform(mouseX, (x) => {
-    const b = ref.current?.getBoundingClientRect() ?? { x: 0, width: baseSize }
-    return x - b.x - b.width / 2
-  })
-  const sizeTarget = useTransform(distance, [-150, 0, 150], [baseSize, maxSize, baseSize])
-  const size = useSpring(sizeTarget, { stiffness: 320, damping: 22, mass: 0.55 })
-  const appliedSize = reducedMotion ? baseSize : size
 
   return (
     <RTooltip.Root>
       <RTooltip.Trigger asChild>
-        <motion.button
-          ref={ref}
+        <button
           onClick={onClick}
-          style={{ width: appliedSize, height: appliedSize }}
+          style={{ width: size, height: size }}
           className={cn(
             'relative grid place-items-center rounded-2xl shrink-0 outline-none',
             'border transition-colors duration-150 focus-visible:ring-4 focus-visible:ring-[var(--accent-ring)]',
@@ -43,7 +32,7 @@ export function DockItem({ dest, active, onClick, mouseX, reducedMotion, baseSiz
               className="absolute -bottom-[7px] size-1 rounded-full bg-accent"
             />
           )}
-        </motion.button>
+        </button>
       </RTooltip.Trigger>
       <RTooltip.Portal>
         <RTooltip.Content

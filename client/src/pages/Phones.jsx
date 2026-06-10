@@ -64,8 +64,8 @@ export default function Phones() {
         if (!has) return <span className="text-ink-3">—</span>
         return (
           <div className="flex flex-col gap-1">
-            {ph.twitter_username && <Social icon={Bird} text={ph.twitter_username} verified={ph.twitter_verified} tone="text-accent" />}
-            {ph.ig_username && <Social icon={Camera} text={ph.ig_username} verified={ph.ig_verified} tone="text-pink" />}
+            {ph.twitter_username && <Social icon={Bird} text={ph.twitter_username} verified={ph.twitter_verified} tone="text-ink-2" />}
+            {ph.ig_username && <Social icon={Camera} text={ph.ig_username} verified={ph.ig_verified} tone="text-ink-2" />}
             {ph.dc_username && <Social icon={Lock} text={ph.dc_username} tone="text-ink-2" />}
           </div>
         )

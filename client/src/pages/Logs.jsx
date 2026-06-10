@@ -15,7 +15,7 @@ const FILTERS = [
   { key: '', label: 'All' }, { key: 'edit', label: 'Edits' }, { key: 'create', label: 'Creates' },
   { key: 'delete', label: 'Deletes' }, { key: 'view', label: 'Views' }, { key: 'login', label: 'Logins' },
 ]
-const STRIPE = { accent: 'bg-accent', success: 'bg-success', danger: 'bg-danger', purple: 'bg-purple', neutral: 'bg-ink-3' }
+const STRIPE = { accent: 'bg-accent', success: 'bg-success', danger: 'bg-danger', neutral: 'bg-ink-3' }
 
 export default function Logs() {
   const [search, setSearch] = useState('')

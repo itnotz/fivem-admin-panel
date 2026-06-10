@@ -46,7 +46,7 @@ export default function VehicleCatalog() {
     { key: 'name', header: 'Name', render: (v) => <span className="font-semibold text-ink">{v.name}</span> },
     { key: 'model', header: 'Model', cellClass: 'mono text-[12px] text-ink-2', render: (v) => v.model },
     { key: 'price', header: 'Price', width: 120, cellClass: 'tnum font-semibold text-ink', render: (v) => money(v.price) },
-    { key: 'category', header: 'Category', width: 160, render: (v) => (v.category_label || v.category) ? <Badge tone="purple">{v.category_label || v.category}</Badge> : <span className="text-ink-3">—</span> },
+    { key: 'category', header: 'Category', width: 160, render: (v) => (v.category_label || v.category) ? <Badge tone="neutral">{v.category_label || v.category}</Badge> : <span className="text-ink-3">—</span> },
     (canEdit || canDelete) && { key: 'a', header: '', width: 84, align: 'right', render: (v) => <RowActions>{canEdit && <IconButton size="sm" onClick={() => setEditV({ _old: v.model, name: v.name || '', model: v.model, price: v.price ?? 0, category: v.category || '' })}><Pencil className="size-4" /></IconButton>}{canDelete && <IconButton size="sm" variant="ghost" className="hover:text-danger hover:bg-danger-soft" onClick={() => setDelV(v)}><Trash2 className="size-4" /></IconButton>}</RowActions> },
   ].filter(Boolean)
 

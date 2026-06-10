@@ -9,17 +9,24 @@ export function AppShell() {
   const reduced = usePrefersReducedMotion()
 
   return (
-    <div className="relative min-h-screen flex flex-col bg-canvas overflow-x-hidden">
-      {/* Soft ambient wash — pure CSS, cheap */}
-      <div
-        aria-hidden
-        className="pointer-events-none fixed inset-0 -z-10 opacity-60"
-        style={{
-          background:
-            'radial-gradient(60% 50% at 50% -8%, var(--accent-soft) 0%, transparent 60%),' +
-            'radial-gradient(40% 40% at 100% 0%, var(--purple-soft) 0%, transparent 55%)',
-        }}
-      />
+    <div className="relative isolate min-h-screen flex flex-col bg-canvas overflow-x-hidden">
+      {/* Page backdrop: an even dot texture across the whole viewport (fading
+          only near the dock) + a restrained brand glow at the very top. */}
+      <div aria-hidden className="pointer-events-none fixed inset-0 -z-10">
+        <div
+          className="absolute inset-0"
+          style={{
+            backgroundImage: 'radial-gradient(var(--grid-dot) 1px, transparent 1.6px)',
+            backgroundSize: '24px 24px',
+            maskImage: 'linear-gradient(to bottom, #000 0%, #000 90%, transparent 100%)',
+            WebkitMaskImage: 'linear-gradient(to bottom, #000 0%, #000 90%, transparent 100%)',
+          }}
+        />
+        <div
+          className="absolute inset-x-0 top-0 h-[42vh]"
+          style={{ background: 'radial-gradient(60% 100% at 50% 0%, var(--accent-soft) 0%, transparent 78%)', opacity: 0.5 }}
+        />
+      </div>
 
       <TopBar />
 

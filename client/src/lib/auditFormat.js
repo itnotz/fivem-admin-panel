@@ -33,7 +33,7 @@ const TYPE_LABEL = { edit: 'Edit', create: 'Create', delete: 'Delete', failed: '
 export const logTypeLabel = (log) => TYPE_LABEL[logType(log)] || 'Info'
 
 /** Map a type to a Badge/stripe tone. */
-export const TYPE_TONE = { edit: 'accent', create: 'success', delete: 'danger', failed: 'danger', login: 'purple', view: 'neutral', info: 'neutral' }
+export const TYPE_TONE = { edit: 'accent', create: 'success', delete: 'danger', failed: 'danger', login: 'neutral', view: 'neutral', info: 'neutral' }
 
 const parsed = (log) => { try { return JSON.parse(log.details) } catch { return null } }
 

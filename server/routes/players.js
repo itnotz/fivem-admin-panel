@@ -794,9 +794,14 @@ router.get('/:identifier/ipinfo', authMiddleware, async (req, res) => {
   const ip = req.query.ip;
   if (!ip) return res.json({});
   try {
-    const resp = await fetch(`http://ip-api.com/json/${ip}?fields=isp,org,hosting,query`);
+    const resp = await fetch(`http://ip-api.com/json/${ip}?fields=status,message,isp,org,hosting,country,countryCode,query`);
     const data = await resp.json();
-    res.json({ isp: data.isp || data.org || null, hosting: !!data.hosting });
+    res.json({
+      isp: data.isp || data.org || null,
+      hosting: !!data.hosting,
+      country: data.status === 'success' ? (data.country || null) : null,
+      countryCode: data.status === 'success' ? (data.countryCode || null) : null,
+    });
   } catch { res.json({}); }
 });
 

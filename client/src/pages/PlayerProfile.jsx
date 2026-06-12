@@ -1,30 +1,31 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  ArrowLeft, Copy, Ban, Trash2, Pencil, Check, X, Star, Plus,
-  User, Package, Car, Smartphone, Home, Flag, Receipt, ScrollText, Fingerprint, History, Gavel,
-  Wallet, Clock, Users, Activity, Briefcase,
+  Copy, Ban, Trash2, Pencil, Check, X, Plus, Star, ChevronDown, MoreHorizontal,
+  ExternalLink, Globe,
+  User, Package, Car, Home, Flag, Receipt, ScrollText, Fingerprint, History, Gavel,
+  Wallet, Clock, Users, Activity, Landmark, Banknote, FileText,
 } from 'lucide-react'
 import api, { errMsg } from '../lib/api.js'
 import { usePermissions } from '../hooks/usePermissions.js'
 import { useToast } from '../providers/ToastProvider.jsx'
-import { money, num, dateTime, dateOnly, relativeTime, initials, titleCase, duration } from '../lib/format.js'
+import { money, num, dateTime, dateOnly, relativeTime, titleCase, duration } from '../lib/format.js'
 import { formatItemName, isWeapon, calcWeight } from '../lib/items.js'
-import { SANCTION_TYPES, SANCTION_STATUS } from '../lib/sanctions.js'
 import {
   Card, CardHeader, CardBody, Button, IconButton, Badge, Avatar, Tabs, DataTable,
-  RowActions, Loading, ErrorState, EmptyState, Input, SearchInput, Field, Modal, ConfirmDialog, Tooltip, IconTile,
+  RowActions, Loading, ErrorState, EmptyState, Input, Select, SearchInput, ConfirmDialog, Tooltip, IconTile,
+  Dropdown, DropdownItem, DropdownSeparator,
 } from '../components/ui/index.js'
 import { cn } from '../lib/cn.js'
 
 const enc = encodeURIComponent
 
-// A light touch of personality — one emoji per job (kept subtle, brand-y).
-const JOB_EMOJI = {
-  police: '👮', sheriff: '👮', ambulance: '🚑', doctor: '🩺', mechanic: '🔧',
-  realtor: '🏠', taxi: '🚕', lawyer: '⚖️', unemployed: '🧍',
-}
+// Account-slice colours for the financial donut (blue → green → amber → violet → cyan).
+const ACCT_COLORS = ['var(--accent)', 'var(--green)', 'var(--amber)', '#a78bfa', '#22d3ee', 'var(--red)']
+
+// LAN / loopback / link-local ranges can't be geolocated — label them instead.
+const isPrivateIp = (ip) => !ip || /^(10\.|127\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1|fe80|fc|fd)/i.test(String(ip))
 
 // Generic free-text filter over a tab's rows (matches any string/number field).
 const matchRows = (rows, term) => {
@@ -41,18 +42,18 @@ export default function PlayerProfile() {
   const toast = useToast()
   const { canEdit, canDelete } = usePermissions()
   const [params, setParams] = useSearchParams()
-  const tab = params.get('tab') || 'general'
+  const tab = params.get('tab') || 'overview'
   const setTab = (t) => setParams({ tab: t }, { replace: true })
+
+  const [editMode, setEditMode] = useState(false)
 
   const pq = useQuery({ queryKey: ['player', id], queryFn: () => api.get(`/players/${enc(id)}`).then((r) => r.data) })
   const summary = useQuery({ queryKey: ['player', id, 'summary'], queryFn: () => api.get(`/players/${enc(id)}/summary`).then((r) => r.data) })
-  const vehicles = useQuery({ queryKey: ['player', id, 'vehicles'], queryFn: () => api.get(`/players/${enc(id)}/vehicles`).then((r) => r.data), enabled: tab === 'vehicles' })
-  const houses = useQuery({ queryKey: ['player', id, 'houses'], queryFn: () => api.get(`/players/${enc(id)}/houses`).then((r) => r.data), enabled: tab === 'general' })
-  const phones = useQuery({ queryKey: ['player', id, 'phones'], queryFn: () => api.get(`/players/${enc(id)}/phones`).then((r) => r.data), enabled: tab === 'phones' })
-  const txns = useQuery({ queryKey: ['player', id, 'transactions'], queryFn: () => api.get(`/players/${enc(id)}/transactions`).then((r) => r.data), enabled: tab === 'transactions' })
+  const vehicles = useQuery({ queryKey: ['player', id, 'vehicles'], queryFn: () => api.get(`/players/${enc(id)}/vehicles`).then((r) => r.data), enabled: tab === 'vehicles' || tab === 'overview' })
+  const houses = useQuery({ queryKey: ['player', id, 'houses'], queryFn: () => api.get(`/players/${enc(id)}/houses`).then((r) => r.data), enabled: tab === 'overview' || tab === 'properties' })
+  const txns = useQuery({ queryKey: ['player', id, 'transactions'], queryFn: () => api.get(`/players/${enc(id)}/transactions`).then((r) => r.data), enabled: tab === 'financials' })
   const audit = useQuery({ queryKey: ['player', id, 'auditlog'], queryFn: () => api.get(`/players/${enc(id)}/auditlog`).then((r) => r.data), enabled: tab === 'auditlog' })
-  const idents = useQuery({ queryKey: ['player', id, 'identifiers'], queryFn: () => api.get(`/players/${enc(id)}/identifiers`).then((r) => r.data), enabled: tab === 'general' })
-  const sanctionsQ = useQuery({ queryKey: ['player', id, 'sanctions'], queryFn: () => api.get(`/players/${enc(id)}/sanctions`).then((r) => r.data), enabled: tab === 'history' })
+  const idents = useQuery({ queryKey: ['player', id, 'identifiers'], queryFn: () => api.get(`/players/${enc(id)}/identifiers`).then((r) => r.data), enabled: tab === 'overview' || tab === 'connections' })
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ['player', id] })
   const copy = (text) => { navigator.clipboard?.writeText(text); toast.success('Copied to clipboard') }
@@ -65,6 +66,7 @@ export default function PlayerProfile() {
 
   if (pq.isLoading) return <Loading label="Loading character" />
   if (pq.isError) return <ErrorState message={errMsg(pq.error, 'Character not found')} onRetry={pq.refetch} />
+  if (!pq.data) return <Loading label="Loading character" />
   const p = pq.data
   const fullName = `${p.firstname || ''} ${p.lastname || ''}`.trim() || 'Unknown'
   const accounts = p.accounts || {}
@@ -74,24 +76,31 @@ export default function PlayerProfile() {
   const sm = summary.data || {}
   const online = (() => { const t = p.last_seen ? new Date(String(p.last_seen).replace(' ', 'T')).getTime() : NaN; return !Number.isNaN(t) && Date.now() - t < 15 * 60 * 1000 })()
   const isRich = netWorth >= 1_000_000
-  const jobEmoji = JOB_EMOJI[(p.job || '').toLowerCase()] || '💼'
   const ringVar = p.disabled ? 'ink-3' : activeFlags.length ? 'red' : 'green'
+  const statusLabel = p.disabled ? 'Disabled' : activeFlags.length ? 'Flagged' : online ? 'Active' : 'Offline'
+  const statusTone = p.disabled ? 'ink-3' : activeFlags.length ? 'red' : online ? 'green' : 'ink-3'
 
   const tabs = [
-    { key: 'general', label: 'General', icon: User },
+    { key: 'overview', label: 'Overview', icon: User },
     { key: 'inventory', label: 'Inventory', icon: Package, count: (p.inventory || []).length },
     { key: 'vehicles', label: 'Vehicles', icon: Car, count: sm.vehicleCount },
-    { key: 'phones', label: 'Phones', icon: Smartphone },
-    { key: 'history', label: 'History', icon: History, count: (sm.sanctionCount || 0) + flags.length },
-    { key: 'transactions', label: 'Transactions', icon: Receipt },
+    { key: 'properties', label: 'Properties', icon: Home, count: sm.propertyCount },
+    { key: 'financials', label: 'Financials', icon: Receipt },
+    { key: 'history', label: 'History', icon: History, count: flags.length || undefined },
+    { key: 'connections', label: 'Connections', icon: Fingerprint },
     { key: 'auditlog', label: 'Audit Log', icon: ScrollText },
   ]
 
+  const startEdit = () => { setTab('overview'); setEditMode(true) }
+
   return (
     <div>
-      <button onClick={() => navigate('/players')} className="inline-flex items-center gap-1.5 text-[13px] text-ink-3 hover:text-ink mb-4 transition-colors">
-        <ArrowLeft className="size-4" /> Back to Characters
-      </button>
+      {/* Breadcrumb */}
+      <div className="flex items-center gap-1.5 text-[13px] mb-4">
+        <button onClick={() => navigate('/players')} className="text-ink-3 hover:text-ink transition-colors">Players</button>
+        <span className="text-ink-3">›</span>
+        <span className="text-ink font-medium">{fullName}</span>
+      </div>
 
       {activeFlags.length > 0 && (
         <div className="rounded-2xl border border-danger/25 bg-danger-soft px-4 py-3 mb-4 flex items-center gap-3">
@@ -108,63 +117,67 @@ export default function PlayerProfile() {
         style={{ background: 'linear-gradient(135deg, color-mix(in srgb, var(--accent) 10%, var(--canvas-2)) 0%, var(--canvas-2) 62%)' }}
       >
         <img src="/bluebird-logo.png" aria-hidden alt="" className="pointer-events-none absolute -right-5 -bottom-10 size-48 object-contain opacity-[0.06]" />
-        <div className="relative z-10 p-5 sm:p-6 flex flex-wrap items-start gap-5">
-          <div className="relative shrink-0" style={{ borderRadius: '999px', boxShadow: `0 0 0 3px var(--canvas-2), 0 0 0 5px var(--${ringVar})` }}>
-            <Avatar name={fullName} src={p.photoId || undefined} size="xl" />
-            <Tooltip label={online ? 'Online' : 'Offline'}>
-              <span className="absolute -bottom-0.5 -right-0.5 size-4 rounded-full ring-2 ring-[var(--canvas-2)]" style={{ background: `var(--${online ? 'green' : 'ink-3'})` }} />
-            </Tooltip>
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-[24px] font-bold tracking-tight text-ink">{fullName}</h1>
-              {activeFlags.length > 0 && <Badge tone="danger" dot>Flagged</Badge>}
-              {!!p.disabled && <Badge tone="neutral">Disabled</Badge>}
-              {isRich && <Badge tone="warning">👑 Top Earner</Badge>}
+        <div className="relative z-10 p-5 sm:p-6 flex flex-wrap items-start gap-x-8 gap-y-5">
+          {/* Identity */}
+          <div className="flex items-start gap-4 min-w-[260px] flex-1">
+            <div className="relative shrink-0" style={{ borderRadius: '999px', boxShadow: `0 0 0 3px var(--canvas-2), 0 0 0 5px var(--${ringVar})` }}>
+              <Avatar name={fullName} src={p.photoId || undefined} size="xl" />
+              <Tooltip label={online ? 'Online' : 'Offline'}>
+                <span className="absolute -bottom-0.5 -right-0.5 size-4 rounded-full ring-2 ring-[var(--canvas-2)]" style={{ background: `var(--${online ? 'green' : 'ink-3'})` }} />
+              </Tooltip>
             </div>
-            <button onClick={() => copy(id)} className="group inline-flex items-center gap-1.5 text-[12px] text-ink-3 mono mt-1.5 hover:text-ink transition-colors">
-              {id} <Copy className="size-3 opacity-0 group-hover:opacity-100" />
-            </button>
-            <div className="flex flex-wrap items-center gap-2 mt-3">
-              <Badge tone="accent">{jobEmoji} {titleCase(p.job || 'unemployed')} · Grade {p.job_grade ?? 0}</Badge>
-              {(p.group || p.group_name) && <Badge tone="neutral">{titleCase(p.group || p.group_name)}</Badge>}
-              {(p.address || p.last_property) && <Badge tone="neutral"><Home className="size-3" />{p.address || p.last_property}</Badge>}
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-[24px] font-bold tracking-tight text-ink">{fullName}</h1>
+                {isRich && <Badge tone="warning">👑 Top Earner</Badge>}
+                {activeFlags.length > 0 && <Badge tone="danger" dot>Flagged</Badge>}
+                {!!p.disabled && <Badge tone="neutral">Disabled</Badge>}
+              </div>
+              <button onClick={() => copy(id)} className="group inline-flex items-center gap-1.5 text-[12px] text-ink-3 mono mt-1.5 hover:text-ink transition-colors">
+                {id} <Copy className="size-3 opacity-0 group-hover:opacity-100" />
+              </button>
+              <div className="flex flex-wrap items-center gap-2 mt-3">
+                <Badge tone="accent">{titleCase(p.job || 'unemployed')} · Grade {p.job_grade ?? 0}</Badge>
+                {(p.group || p.group_name) && <Badge tone="neutral">{titleCase(p.group || p.group_name)}</Badge>}
+                {(p.address || p.last_property) && <Badge tone="neutral"><Home className="size-3" />{p.address || p.last_property}</Badge>}
+              </div>
             </div>
           </div>
-          <div className="flex items-center gap-1.5">
-            <Tooltip label="Copy identifier"><IconButton onClick={() => copy(id)}><Copy className="size-4" /></IconButton></Tooltip>
-            {canEdit && <Tooltip label={p.disabled ? 'Enable' : 'Disable'}><IconButton onClick={() => disableMut.mutate()}><Ban className="size-4" /></IconButton></Tooltip>}
-            {canDelete && <Tooltip label="Delete character"><IconButton variant="ghost" className="hover:text-danger hover:bg-danger-soft" onClick={() => setDelOpen(true)}><Trash2 className="size-4" /></IconButton></Tooltip>}
+
+          {/* Status columns */}
+          <div className="flex items-start gap-6 sm:gap-8">
+            <HeaderStat label="Status" value={<span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full" style={{ background: `var(--${statusTone})` }} />{statusLabel}</span>} sub={online ? 'In game' : relativeTime(p.last_seen)} />
+            <HeaderStat label="Last Seen" value={relativeTime(p.last_seen)} sub={p.last_seen ? dateTime(p.last_seen) : '—'} />
+            <HeaderStat label="Joined" value={sm.first_seen ? dateOnly(sm.first_seen) : '—'} sub={sm.first_seen ? relativeTime(sm.first_seen) : '—'} />
+          </div>
+
+          {/* Actions */}
+          <div className="flex flex-col gap-2 w-full sm:w-[168px]">
+            <Button variant="primary" onClick={startEdit} disabled={!canEdit} className="w-full justify-center"><Pencil className="size-4" /> Edit Player</Button>
+            <Button variant="secondary" onClick={() => setTab('auditlog')} className="w-full justify-center"><ScrollText className="size-4" /> View Logs</Button>
+            <Dropdown trigger={
+              <Button variant="secondary" className="w-full justify-center"><MoreHorizontal className="size-4" /> More Actions <ChevronDown className="size-3.5 opacity-70" /></Button>
+            }>
+              <DropdownItem icon={Copy} onSelect={() => copy(id)}>Copy Identifier</DropdownItem>
+              {canEdit && <DropdownItem icon={Ban} onSelect={() => disableMut.mutate()}>{p.disabled ? 'Enable Character' : 'Disable Character'}</DropdownItem>}
+              {canDelete && <><DropdownSeparator /><DropdownItem icon={Trash2} danger onSelect={() => setDelOpen(true)}>Delete Character</DropdownItem></>}
+            </Dropdown>
           </div>
         </div>
       </div>
 
-      {/* Status strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-5">
-        <Stat icon={Activity} label="Status" value={p.disabled ? 'Disabled' : activeFlags.length ? 'Flagged' : 'Active'} tone={p.disabled ? 'neutral' : activeFlags.length ? 'danger' : 'success'} />
-        <Stat icon={Wallet} label="Net Worth" value={money(netWorth)} tone="success" />
-        <Stat icon={Clock} label="Last Seen" value={relativeTime(p.last_seen)} />
-        <Stat icon={Users} label="Linked Chars" value={sm.siblingCount ?? '—'} />
-        <Stat icon={Package} label="Inventory" value={num((p.inventory || []).length)} />
-        <Stat icon={Gavel} label="Sanctions" value={num(sm.sanctionCount ?? 0)} tone={sm.sanctionCount ? 'warning' : 'neutral'} />
-      </div>
-
-      <Tabs tabs={tabs} value={tab} onChange={(t) => { setTab(t); setTabSearch('') }} className="mb-4" />
-      {tab !== 'general' && (
+      <Tabs tabs={tabs} value={tab} onChange={(t) => { setTab(t); setTabSearch(''); setEditMode(false) }} className="mb-4" />
+      {tab !== 'overview' && (
         <SearchInput value={tabSearch} onChange={(e) => setTabSearch(e.target.value)} placeholder={`Search ${tabs.find((t) => t.key === tab)?.label || 'tab'}…`} wrapClass="mb-4 max-w-[360px]" />
       )}
 
-      {tab === 'general' && <GeneralTab p={p} accounts={accounts} netWorth={netWorth} canEdit={canEdit} id={id} onSaved={invalidate} sm={sm} housesQ={houses} identsQ={idents} />}
+      {tab === 'overview' && <OverviewTab p={p} accounts={accounts} netWorth={netWorth} sm={sm} id={id} canEdit={canEdit} onSaved={invalidate} editMode={editMode} setEditMode={setEditMode} vehiclesQ={vehicles} housesQ={houses} flags={flags} setTab={setTab} />}
       {tab === 'inventory' && <InventoryTab p={p} canEdit={canEdit} id={id} onSaved={invalidate} search={tabSearch} />}
-      {tab === 'vehicles' && <VehiclesTab q={fq(vehicles)} canEdit={canEdit} canDelete={canDelete} id={id} onSaved={() => qc.invalidateQueries({ queryKey: ['player', id, 'vehicles'] })} navigate={navigate} />}
-      {tab === 'phones' && <SimpleTable q={fq(phones)} columns={phoneCols} empty="No phones" />}
-      {tab === 'history' && (
-        <div className="flex flex-col gap-5">
-          <SanctionsHistoryTab q={fq(sanctionsQ)} />
-          <FlagsTab flags={matchRows(flags, tabSearch)} canDelete={canDelete} onSaved={invalidate} />
-        </div>
-      )}
-      {tab === 'transactions' && <TransactionsTab q={fq(txns)} canEdit={canEdit} id={id} onSaved={() => qc.invalidateQueries({ queryKey: ['player', id, 'transactions'] })} />}
+      {tab === 'vehicles' && <VehiclesTab q={fq(vehicles)} canEdit={canEdit} canDelete={canDelete} id={id} onSaved={() => qc.invalidateQueries({ queryKey: ['player', id, 'vehicles'] })} />}
+      {tab === 'properties' && <PropertiesTab q={fq(houses)} />}
+      {tab === 'financials' && <TransactionsTab q={fq(txns)} canEdit={canEdit} id={id} onSaved={() => qc.invalidateQueries({ queryKey: ['player', id, 'transactions'] })} />}
+      {tab === 'history' && <FlagsTab flags={matchRows(flags, tabSearch)} canDelete={canDelete} onSaved={invalidate} />}
+      {tab === 'connections' && <ConnectionsTab q={fq(idents)} copy={copy} playerIds={sm.playerIdentifiers} />}
       {tab === 'auditlog' && <AuditTab q={fq(audit)} />}
 
       <ConfirmDialog open={delOpen} onOpenChange={setDelOpen} title="Delete Character"
@@ -174,147 +187,260 @@ export default function PlayerProfile() {
   )
 }
 
-function Stat({ icon, label, value, tone = 'neutral' }) {
-  const valColor = { success: 'text-success', danger: 'text-danger', warning: 'text-warning', neutral: 'text-ink' }[tone]
-  const tileTone = { success: 'success', danger: 'danger', warning: 'warning', neutral: 'accent' }[tone]
+/* ── Small header & stat primitives ── */
+function HeaderStat({ label, value, sub }) {
   return (
-    <div className="rounded-2xl border border-line bg-surface-solid p-3.5 flex items-center gap-3">
-      <IconTile icon={icon} tone={tileTone} size="md" />
-      <div className="min-w-0">
-        <div className="text-[10.5px] font-bold uppercase tracking-wide text-ink-3">{label}</div>
-        <div className={cn('text-[15px] font-bold truncate', valColor)}>{value}</div>
+    <div className="min-w-[84px]">
+      <div className="text-[10px] font-bold uppercase tracking-wider text-ink-3 mb-1.5">{label}</div>
+      <div className="text-[14px] font-semibold text-ink leading-tight">{value}</div>
+      {sub && <div className="text-[11px] text-ink-3 mt-1">{sub}</div>}
+    </div>
+  )
+}
+
+/* ── Financial donut (account composition) ── */
+function FinanceDonut({ accounts, netWorth }) {
+  const size = 150, thickness = 18
+  const r = (size - thickness) / 2, c = size / 2, circ = 2 * Math.PI * r
+  const segs = Object.entries(accounts || {})
+    .map(([k, v]) => ({ label: titleCase(k.replace(/_/g, ' ')), value: Number(v) || 0 }))
+    .filter((s) => s.value > 0)
+    .sort((a, b) => b.value - a.value)
+    .map((s, i) => ({ ...s, color: ACCT_COLORS[i % ACCT_COLORS.length] }))
+  const total = segs.reduce((a, s) => a + s.value, 0)
+  let offset = 0
+  return (
+    <div className="flex items-center gap-5">
+      <div className="relative shrink-0" style={{ width: size, height: size }}>
+        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" style={{ filter: 'drop-shadow(0 3px 5px rgba(0,0,0,0.20))' }}>
+          <circle cx={c} cy={c} r={r} fill="none" stroke="var(--line)" strokeWidth={thickness} />
+          {total > 0 && segs.map((s, i) => {
+            const len = (s.value / total) * circ
+            const gap = segs.length > 1 ? circ * 0.012 : 0
+            const draw = Math.max(0, len - gap)
+            const el = <circle key={i} cx={c} cy={c} r={r} fill="none" stroke={s.color} strokeWidth={thickness} strokeDasharray={`${draw} ${circ - draw}`} strokeDashoffset={-offset} strokeLinecap="round" />
+            offset += len
+            return el
+          })}
+        </svg>
+        <div className="absolute inset-0 grid place-items-center text-center">
+          <div>
+            <div className="text-[9.5px] font-bold uppercase tracking-wider text-ink-3">Net Worth</div>
+            <div className="text-[15px] font-bold text-success tnum leading-tight mt-0.5">{money(netWorth)}</div>
+          </div>
+        </div>
+      </div>
+      <div className="flex flex-col gap-2 min-w-0 flex-1">
+        {segs.length === 0 && <div className="text-[12px] text-ink-3">No positive balances.</div>}
+        {segs.map((s, i) => (
+          <div key={i} className="flex items-center gap-2 text-[12px]">
+            <span className="size-2 rounded-full shrink-0" style={{ background: s.color }} />
+            <span className="text-ink-2 flex-1 truncate">{s.label} <span className="text-ink-3">({total ? Math.round((s.value / total) * 100) : 0}%)</span></span>
+            <span className="text-ink font-semibold tnum">{money(s.value)}</span>
+          </div>
+        ))}
       </div>
     </div>
   )
 }
 
-/* ── General ── */
-function GeneralTab({ p, accounts, netWorth, canEdit, id, onSaved, sm, housesQ, identsQ }) {
+/* ── Overview ── */
+function OverviewTab({ p, accounts, netWorth, sm, id, canEdit, onSaved, editMode, setEditMode, vehiclesQ, housesQ, flags, setTab }) {
   const toast = useToast()
-  const [editChar, setEditChar] = useState(false)
-  const [editMoney, setEditMoney] = useState(false)
   const [charForm, setCharForm] = useState({})
   const [moneyForm, setMoneyForm] = useState({})
 
-  const activityQ = useQuery({ queryKey: ['player', id, 'activity'], queryFn: () => api.get(`/players/${enc(id)}/activity`).then((r) => r.data) })
-
-  const saveChar = useMutation({
-    mutationFn: (body) => api.put(`/players/${enc(id)}/character`, body),
-    onSuccess: () => { onSaved(); toast.success('Character updated'); setEditChar(false) },
+  // One "Edit Player" toggle (editMode) drives every editable section. Saving
+  // commits character fields, job/grade, group and account balances together —
+  // each via its own endpoint, and only when that section actually changed.
+  const saveAll = useMutation({
+    mutationFn: async () => {
+      await api.put(`/players/${enc(id)}/character`, charForm)
+      if (charForm.job && (charForm.job !== p.job || String(charForm.job_grade ?? '') !== String(p.job_grade ?? '')))
+        await api.put(`/players/${enc(id)}/job`, { job: charForm.job, job_grade: Number(charForm.job_grade) || 0 })
+      if ((charForm.group ?? '') !== (p.group || p.group_name || ''))
+        await api.put(`/players/${enc(id)}/group`, { group: charForm.group })
+      const norm = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Number(v) || 0]))
+      const newMoney = norm(moneyForm)
+      if (JSON.stringify(newMoney) !== JSON.stringify(norm(accounts)))
+        await api.put(`/players/${enc(id)}/accounts`, { accounts: newMoney })
+    },
+    onSuccess: () => { onSaved(); toast.success('Player updated'); setEditMode(false) },
     onError: (e) => toast.error(errMsg(e)),
   })
-  const saveMoney = useMutation({
-    mutationFn: (body) => api.put(`/players/${enc(id)}/accounts`, { accounts: body }),
-    onSuccess: () => { onSaved(); toast.success('Accounts updated'); setEditMoney(false) },
-    onError: (e) => toast.error(errMsg(e)),
-  })
 
-  const startChar = () => { setCharForm({ firstname: p.firstname, lastname: p.lastname, dateofbirth: p.dateofbirth || '', sex: p.sex || '', height: p.height || '', nationality: p.nationality || '', phone_number: p.phone_number || '', last_property: p.last_property || '', job: p.job || '', job_grade: p.job_grade ?? '', group: p.group || p.group_name || '' }); setEditChar(true) }
-  const startMoney = () => { setMoneyForm({ ...accounts }); setEditMoney(true) }
+  // Seed every editable form when edit mode is turned on.
+  useEffect(() => {
+    if (editMode) {
+      setCharForm({ firstname: p.firstname || '', lastname: p.lastname || '', dateofbirth: p.dateofbirth || '', sex: p.sex || '', height: p.height || '', phone_number: p.phone_number || '', last_property: p.last_property || '', job: p.job || '', job_grade: p.job_grade ?? 0, group: p.group || p.group_name || '' })
+      setMoneyForm({ ...accounts })
+    }
+  }, [editMode]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const age = (() => { const d = p.dateofbirth ? new Date(p.dateofbirth) : null; return d && !Number.isNaN(d.getTime()) ? Math.floor((Date.now() - d.getTime()) / 31557600000) : null })()
+
   const charFields = [
-    { k: 'firstname', label: 'First Name' },
-    { k: 'lastname', label: 'Last Name' },
-    { k: 'dateofbirth', label: age != null ? `Date of Birth · ${age}y` : 'Date of Birth' },
-    { k: 'sex', label: 'Sex' },
-    { k: 'height', label: 'Height' },
+    { k: 'firstname', label: 'First Name', edit: true },
+    { k: 'job', label: 'Job', edit: true, display: () => titleCase(p.job || 'unemployed') },
+    { k: 'lastname', label: 'Last Name', edit: true },
+    { k: 'group', label: 'Group', edit: true, display: () => titleCase(p.group || p.group_name || 'user') },
+    { k: 'dateofbirth', label: age != null ? `Date of Birth · ${age}y` : 'Date of Birth', edit: true },
+    { k: 'last_property', label: 'Last Property', edit: true },
+    { k: 'sex', label: 'Gender', edit: true, display: (v) => titleCase(v || '') || '—' },
+    { k: 'job_grade', label: 'Grade', edit: true, type: 'number', display: () => p.job_grade ?? 0 },
     { k: 'nationality', label: 'Nationality' },
-    { k: 'phone_number', label: 'Phone' },
-    { k: 'last_property', label: 'Last Property' },
-    { k: 'job', label: 'Job', display: (v) => titleCase(v || 'unemployed') },
-    { k: 'job_grade', label: 'Grade', type: 'number' },
-    { k: 'group', label: 'Group', display: (v) => titleCase(v || 'user') },
+    { k: 'height', label: 'Height', edit: true },
+    { k: 'phone_number', label: 'Phone', edit: true },
+    { k: '__created', label: 'Created', display: () => (sm.first_seen ? dateOnly(sm.first_seen) : '—') },
   ]
-  const ids = sm?.playerIdentifiers || []
-  const findId = (prefix) => ids.find((x) => String(x).startsWith(prefix + ':')) || '—'
-  const acts = activityQ.data || []
+
+  const ipInfoQ = useQuery({
+    queryKey: ['player', id, 'ipinfo', sm.currentIp],
+    queryFn: () => api.get(`/players/${enc(id)}/ipinfo`, { params: { ip: sm.currentIp } }).then((r) => r.data),
+    enabled: !!sm.currentIp && !isPrivateIp(sm.currentIp),
+    staleTime: 60 * 60 * 1000,
+  })
+
+  // Job picker (edit mode): all jobs + the grades for whichever job is selected.
+  const jobsQ = useQuery({ queryKey: ['jobs'], queryFn: () => api.get('/jobs').then((r) => r.data), enabled: editMode, staleTime: 5 * 60 * 1000 })
+  const gradesQ = useQuery({ queryKey: ['jobgrades', charForm.job], queryFn: () => api.get(`/jobs/${enc(charForm.job)}/grades`).then((r) => r.data), enabled: editMode && !!charForm.job, staleTime: 5 * 60 * 1000 })
+
+  const recent = sm.recentChanges || []
+  const vehList = vehiclesQ?.data || []
+  const houseList = housesQ?.data || []
+  const ids = sm.playerIdentifiers || []
+  const findId = (prefix) => { const v = ids.find((x) => String(x).startsWith(prefix + ':')); return v ? v.split(':').slice(1).join(':') : '—' }
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-      {/* Left — identity + activity */}
-      <div className="lg:col-span-2 flex flex-col gap-5">
+      {/* Column 1 — character + activity */}
+      <div className="flex flex-col gap-5">
         <Card className="p-0">
-          <CardHeader icon={User} title="Character Details" subtitle="Identity, job & group" aside={canEdit && (editChar
-            ? <div className="flex gap-1.5"><IconButton size="sm" onClick={() => saveChar.mutate(charForm)} aria-label="Save"><Check className="size-4 text-success" /></IconButton><IconButton size="sm" onClick={() => setEditChar(false)} aria-label="Cancel"><X className="size-4" /></IconButton></div>
-            : <IconButton size="sm" onClick={startChar} aria-label="Edit"><Pencil className="size-4" /></IconButton>)} />
-          <CardBody className="p-0">
-            {(() => {
-              const rows = []
-              for (let i = 0; i < charFields.length; i += 3) rows.push(charFields.slice(i, i + 3))
-              return rows.map((row, ri) => (
-                <div key={ri} className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-3 px-5 py-3 border-t border-line first:border-t-0">
-                  {row.map(({ k, label, display, type }) => {
-                    const raw = p[k]
-                    const shown = display ? display(raw) : (raw === 0 || raw ? raw : '—')
-                    return (
-                      <div key={k} className="min-w-0">
-                        <div className="text-[9.5px] font-bold uppercase tracking-wider text-ink-3 mb-1 truncate">{label}</div>
-                        {editChar
-                          ? <Input type={type || 'text'} value={charForm[k] ?? ''} onChange={(e) => setCharForm({ ...charForm, [k]: e.target.value })} className="h-7 text-[12.5px] px-2" />
-                          : <div className="text-[13px] font-semibold text-ink truncate">{shown}</div>}
-                      </div>
-                    )
-                  })}
+          <CardHeader icon={User} title="Character Details" subtitle="Identity, job & group" aside={canEdit && (editMode
+            ? <div className="flex gap-1.5"><IconButton size="sm" disabled={saveAll.isPending} onClick={() => saveAll.mutate()} aria-label="Save"><Check className="size-4 text-success" /></IconButton><IconButton size="sm" onClick={() => setEditMode(false)} aria-label="Cancel"><X className="size-4" /></IconButton></div>
+            : <IconButton size="sm" onClick={() => setEditMode(true)} aria-label="Edit"><Pencil className="size-4" /></IconButton>)} />
+          <CardBody className="grid grid-cols-2 gap-x-6 gap-y-3.5">
+            {charFields.map(({ k, label, display, edit, type }) => {
+              const raw = p[k]
+              const shown = display ? display(raw) : (raw === 0 || raw ? raw : '—')
+              return (
+                <div key={k} className="min-w-0">
+                  <div className="text-[9.5px] font-bold uppercase tracking-wider text-ink-3 mb-1 truncate">{label}</div>
+                  {!(editMode && edit)
+                    ? <div className="text-[13px] font-semibold text-ink truncate">{shown}</div>
+                    : k === 'job'
+                    ? <Select value={charForm.job ?? ''} onChange={(e) => setCharForm({ ...charForm, job: e.target.value, job_grade: 0 })} className="h-7 text-[12.5px] px-2 pr-7">
+                        {charForm.job && !(jobsQ.data || []).some((j) => j.name === charForm.job) && <option value={charForm.job}>{titleCase(charForm.job)}</option>}
+                        {(jobsQ.data || []).map((j) => <option key={j.name} value={j.name}>{j.label || titleCase(j.name)}</option>)}
+                      </Select>
+                    : k === 'job_grade'
+                    ? <Select value={String(charForm.job_grade ?? 0)} onChange={(e) => setCharForm({ ...charForm, job_grade: Number(e.target.value) })} className="h-7 text-[12.5px] px-2 pr-7" disabled={gradesQ.isLoading}>
+                        {(gradesQ.data || []).length === 0 && <option value={charForm.job_grade ?? 0}>Grade {charForm.job_grade ?? 0}</option>}
+                        {(gradesQ.data || []).map((g) => <option key={g.grade} value={g.grade}>Grade {g.grade}{g.label ? ` · ${g.label}` : ''}</option>)}
+                      </Select>
+                    : <Input type={type || 'text'} value={charForm[k] ?? ''} onChange={(e) => setCharForm({ ...charForm, [k]: e.target.value })} className="h-7 text-[12.5px] px-2" />}
                 </div>
-              ))
-            })()}
+              )
+            })}
           </CardBody>
         </Card>
 
         <Card className="p-0">
-          <CardHeader icon={Activity} title="Recent Activity" subtitle="Latest in-game events" aside={<Badge tone="neutral">{acts.length}</Badge>} />
+          <CardHeader icon={Activity} title="Recent Activity" subtitle="Latest staff changes" aside={<button onClick={() => setTab('auditlog')} className="text-[12px] font-medium text-accent hover:underline">View All</button>} />
           <CardBody className="p-0">
-            {activityQ.isLoading ? <div className="p-6"><Loading /></div>
-              : !acts.length ? <div className="px-5 py-10 text-center text-[13px] text-ink-3">No recent activity recorded.</div>
-              : acts.map((a) => (
-                <div key={a.id} className="flex items-center gap-3 px-5 py-2.5 border-t border-line first:border-t-0">
-                  <span className="size-1.5 rounded-full bg-accent shrink-0" />
-                  <span className="text-[13px] text-ink flex-1 min-w-0 truncate">{a.details}</span>
-                  {a.location && <span className="hidden md:inline text-[11.5px] text-ink-3 shrink-0">{a.location}</span>}
-                  <span className="text-[11.5px] text-ink-3 shrink-0 tnum w-[58px] text-right">{relativeTime(a.timestamp)}</span>
+            {!recent.length ? <div className="px-5 py-10 text-center text-[13px] text-ink-3">No recent activity recorded.</div>
+              : recent.map((a, i) => (
+                <div key={i} className="flex items-start gap-3 px-5 py-3 border-t border-line first:border-t-0">
+                  <IconTile icon={Activity} tone="accent" size="sm" />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[13px] text-ink font-medium truncate">{a.action}</div>
+                    <div className="text-[11.5px] text-ink-3 truncate">{a.performer_name || a.performed_by || 'System'}</div>
+                  </div>
+                  <span className="text-[11.5px] text-ink-3 shrink-0 tnum whitespace-nowrap">{relativeTime(a.created_at)}</span>
                 </div>
               ))}
           </CardBody>
         </Card>
       </div>
 
-      {/* Right — money, job, account */}
+      {/* Column 2 — financials + vehicles */}
       <div className="flex flex-col gap-5">
         <Card className="p-0">
-          <CardHeader icon={Wallet} title="Money & Economy" aside={canEdit && (editMoney
-            ? <div className="flex gap-1.5"><IconButton size="sm" onClick={() => saveMoney.mutate(Object.fromEntries(Object.entries(moneyForm).map(([k, v]) => [k, Number(v) || 0])))} aria-label="Save"><Check className="size-4 text-success" /></IconButton><IconButton size="sm" onClick={() => setEditMoney(false)} aria-label="Cancel"><X className="size-4" /></IconButton></div>
-            : <IconButton size="sm" onClick={startMoney} aria-label="Edit"><Pencil className="size-4" /></IconButton>)} />
-          <CardBody className="flex flex-col gap-2.5">
-            {Object.entries(accounts).map(([k, v]) => (
-              <div key={k} className="flex items-center justify-between">
-                <span className="text-[13px] text-ink-2 capitalize">{k.replace(/_/g, ' ')}</span>
-                {editMoney
-                  ? <Input type="number" value={moneyForm[k] ?? 0} onChange={(e) => setMoneyForm({ ...moneyForm, [k]: e.target.value })} className="h-8 w-36 text-right text-[13px]" />
-                  : <span className="text-[13.5px] font-semibold text-ink tnum">{money(v)}</span>}
+          <CardHeader icon={Wallet} title="Financial Overview" subtitle="Account composition" aside={canEdit && (editMode
+            ? <div className="flex gap-1.5"><IconButton size="sm" disabled={saveAll.isPending} onClick={() => saveAll.mutate()} aria-label="Save"><Check className="size-4 text-success" /></IconButton><IconButton size="sm" onClick={() => setEditMode(false)} aria-label="Cancel"><X className="size-4" /></IconButton></div>
+            : <IconButton size="sm" onClick={() => setEditMode(true)} aria-label="Edit"><Pencil className="size-4" /></IconButton>)} />
+          <CardBody>
+            {editMode ? (
+              <div className="flex flex-col gap-2.5">
+                {Object.entries(accounts).map(([k, v]) => (
+                  <div key={k} className="flex items-center justify-between gap-3">
+                    <span className="text-[13px] text-ink-2 capitalize">{k.replace(/_/g, ' ')}</span>
+                    <Input type="number" value={moneyForm[k] ?? 0} onChange={(e) => setMoneyForm({ ...moneyForm, [k]: e.target.value })} className="h-8 w-36 text-right text-[13px]" />
+                  </div>
+                ))}
               </div>
-            ))}
-            <div className="h-px bg-line my-1" />
-            <div className="flex items-center justify-between">
-              <span className="text-[13px] font-semibold text-ink">Net Worth</span>
-              <span className="text-[15px] font-bold text-success tnum">{money(netWorth)}</span>
-            </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-3 mb-4">
+                  <Metric label="Net Worth" value={money(netWorth)} tone="success" />
+                  <Metric label="Bank Balance" value={money(accounts.bank ?? 0)} />
+                  <Metric label="Cash on Hand" value={money(accounts.money ?? accounts.cash ?? 0)} />
+                  {'black_money' in accounts && <Metric label="Black Money" value={money(accounts.black_money)} tone="danger" />}
+                </div>
+                <div className="h-px bg-line mb-4" />
+                <FinanceDonut accounts={accounts} netWorth={netWorth} />
+              </>
+            )}
           </CardBody>
         </Card>
 
         <Card className="p-0">
-          <CardHeader icon={Home} title="Properties" aside={<Badge tone="neutral">{(housesQ?.data || []).length}</Badge>} />
+          <CardHeader icon={Car} title="Vehicle Summary" subtitle={`${vehList.length} owned`} aside={<button onClick={() => setTab('vehicles')} className="text-[12px] font-medium text-accent hover:underline">View All</button>} />
           <CardBody className="p-0">
-            {housesQ?.isLoading ? <div className="p-5"><Loading /></div>
-              : !(housesQ?.data || []).length ? <div className="px-5 py-6 text-center text-[13px] text-ink-3">No properties owned.</div>
-              : (housesQ.data || []).map((h, i) => (
-                <div key={h.houseId ?? i} className="flex items-center gap-3 px-5 py-2.5 border-t border-line first:border-t-0">
-                  <Home className="size-4 text-ink-3 shrink-0" />
-                  <span className="text-[13px] text-ink flex-1 min-w-0 truncate">{h.address || h.houseId || '—'}</span>
-                  {h.for_sale && <Badge tone="warning">{money(h.sale_price)}</Badge>}
-                  {h.locked ? <Badge tone="danger">Locked</Badge> : <Badge tone="success">Open</Badge>}
+            {vehiclesQ?.isLoading ? <div className="p-5"><Loading /></div>
+              : !vehList.length ? <div className="px-5 py-8 text-center text-[13px] text-ink-3">No vehicles owned.</div>
+              : vehList.slice(0, 4).map((v) => (
+                <div key={v.plate} className="flex items-center gap-3 px-5 py-3 border-t border-line first:border-t-0">
+                  <IconTile icon={Car} tone="accent" size="md" />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[13px] font-semibold text-ink truncate">{v.model ? v.model.replace(/_/g, ' ').toUpperCase() : '—'}</div>
+                    <div className="text-[11px] text-ink-3 capitalize truncate">{v.type || 'car'}{v.parking ? ` · ${v.parking}` : ''}</div>
+                  </div>
+                  <span className="rounded-md border border-warning/35 bg-warning-soft px-2 py-1 text-[11px] font-bold mono text-warning shrink-0">{v.plate}</span>
+                  {v.impound ? <Badge tone="danger">Impound</Badge> : (v.stored || v.in_garage) ? <Badge tone="success" dot>Stored</Badge> : <Badge tone="neutral">Out</Badge>}
                 </div>
               ))}
+            {vehList.length > 0 && (
+              <div className="flex items-center justify-between px-5 py-3 border-t border-line text-[12px]">
+                <span className="text-ink-3">Total Vehicles</span>
+                <span className="text-ink font-semibold tnum">{vehList.length}</span>
+              </div>
+            )}
+          </CardBody>
+        </Card>
+      </div>
+
+      {/* Column 3 — properties + account + notes */}
+      <div className="flex flex-col gap-5">
+        <Card className="p-0">
+          <CardHeader icon={Home} title="Properties & Assets" subtitle={`${houseList.length} owned`} aside={<button onClick={() => setTab('properties')} className="text-[12px] font-medium text-accent hover:underline">View All</button>} />
+          <CardBody className="p-0">
+            {housesQ?.isLoading ? <div className="p-5"><Loading /></div>
+              : !houseList.length ? <div className="px-5 py-8 text-center text-[13px] text-ink-3">No properties owned.</div>
+              : houseList.slice(0, 3).map((h, i) => (
+                <div key={h.houseId ?? i} className="flex items-center gap-3 px-5 py-3 border-t border-line first:border-t-0">
+                  <IconTile icon={Home} tone="accent" size="md" />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[13px] font-semibold text-ink truncate">{h.address || h.houseId || '—'}</div>
+                    <div className="text-[11px] text-ink-3 truncate">{h.shell_model || 'Residential'}</div>
+                  </div>
+                  {h.for_sale ? <Badge tone="warning">{money(h.sale_price)}</Badge> : <Badge tone="success">Owned</Badge>}
+                </div>
+              ))}
+            <div className="flex items-center justify-between px-5 py-3 border-t border-line text-[12px]">
+              <span className="text-ink-3">Total Properties</span>
+              <span className="text-ink font-semibold tnum">{houseList.length}</span>
+            </div>
           </CardBody>
         </Card>
 
@@ -322,33 +448,66 @@ function GeneralTab({ p, accounts, netWorth, canEdit, id, onSaved, sm, housesQ, 
           <CardHeader icon={Fingerprint} title="Account & Connections" />
           <CardBody className="flex flex-col gap-2.5">
             <Row label="Citizen ID" value={p.citizenid || '—'} />
-            <Row label="First Joined" value={p.created_at ? dateOnly(p.created_at) : '—'} />
-            <Row label="Playtime" value={p.playtime != null ? duration(p.playtime) : '—'} />
-            <Row label="Sessions" value={num(p.sessions ?? 0)} />
+            <Row label="Account Created" value={sm.first_seen ? dateTime(sm.first_seen) : '—'} />
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[13px] text-ink-2">Linked Characters</span>
+              <button onClick={() => setTab('connections')} className="text-[12px] font-medium text-accent hover:underline">{sm.siblingCount ?? 0} · View</button>
+            </div>
             <div className="h-px bg-line my-1" />
-            <ConnRow label="Steam" value={findId('steam')} />
             <ConnRow label="Discord" value={findId('discord')} />
-            <ConnRow label="FiveM" value={findId('fivem')} />
-            <ConnRow label="License" value={findId('license')} />
-            <ConnRow label="Live" value={findId('live')} />
-            {(identsQ?.data || []).length > 0 && (
-              <>
-                <div className="h-px bg-line my-1" />
-                <div className="text-[10px] font-bold uppercase tracking-wide text-ink-3">Recent Connections</div>
-                {(identsQ.data || []).slice(0, 3).map((c, i) => (
-                  <div key={i} className="flex items-center justify-between gap-2">
-                    <span className="text-[12px] mono text-ink-2 truncate">{c.ip || '—'}</span>
-                    <span className="text-[11px] text-ink-3 shrink-0">{c.recorded_at ? dateOnly(c.recorded_at) : '—'}</span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[13px] text-ink-2">IP Address (Last Seen)</span>
+              {sm.currentIp
+                ? <a href={`https://ipinfo.io/${sm.currentIp}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[12px] font-medium text-accent mono hover:underline">{sm.currentIp}<ExternalLink className="size-3" /></a>
+                : <span className="text-[12px] text-ink-3 mono">—</span>}
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[13px] text-ink-2">Country (Last Seen)</span>
+              {!sm.currentIp
+                ? <span className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-3"><Globe className="size-3.5" /> —</span>
+                : isPrivateIp(sm.currentIp)
+                ? <span className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-3"><Globe className="size-3.5" /> Local network</span>
+                : ipInfoQ.data?.countryCode
+                  ? <span className="inline-flex items-center gap-2 text-[12.5px] font-medium text-ink">
+                      <img src={`https://flagcdn.com/24x18/${ipInfoQ.data.countryCode.toLowerCase()}.png`} srcSet={`https://flagcdn.com/48x36/${ipInfoQ.data.countryCode.toLowerCase()}.png 2x`} width="20" height="15" alt={ipInfoQ.data.country || ipInfoQ.data.countryCode} className="rounded-[2px] ring-1 ring-line shrink-0" />
+                      {ipInfoQ.data.country || ipInfoQ.data.countryCode}
+                    </span>
+                  : <span className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-3"><Globe className="size-3.5" /> {ipInfoQ.isLoading ? 'Locating…' : '—'}</span>}
+            </div>
+          </CardBody>
+        </Card>
+
+        <Card className="p-0">
+          <CardHeader icon={FileText} title="Notes & Admin Flags" aside={<button onClick={() => setTab('history')} className="text-[12px] font-medium text-accent hover:underline">View All</button>} />
+          <CardBody className="p-0">
+            {!flags.length ? <div className="px-5 py-6 text-center text-[13px] text-ink-3">No notes or flags on record.</div>
+              : flags.slice(0, 3).map((f, i) => (
+                <div key={f.id ?? i} className="flex items-start gap-3 px-5 py-3 border-t border-line first:border-t-0">
+                  <IconTile icon={Flag} tone={Number(f.flagged) > 0 ? 'danger' : 'neutral'} size="sm" />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[13px] text-ink truncate">{f.reason || '—'}</div>
+                    <div className="text-[11px] text-ink-3">{f.added_by_name || 'Unknown'} · {f.timestamp ? dateOnly(f.timestamp) : '—'}</div>
                   </div>
-                ))}
-              </>
-            )}
+                </div>
+              ))}
+            <div className="px-5 py-3 border-t border-line">
+              <Button variant="secondary" size="sm" className="w-full justify-center" onClick={() => toast.success('Notes aren’t wired to a backend yet — manage flags from the History tab.')}>
+                <Plus className="size-4" /> Add Note
+              </Button>
+            </div>
           </CardBody>
         </Card>
       </div>
     </div>
   )
 }
+
+const Metric = ({ label, value, tone }) => (
+  <div>
+    <div className="text-[10px] font-bold uppercase tracking-wider text-ink-3 mb-1">{label}</div>
+    <div className={cn('text-[15px] font-bold tnum', tone === 'success' ? 'text-success' : tone === 'danger' ? 'text-danger' : 'text-ink')}>{value}</div>
+  </div>
+)
 const Row = ({ label, value }) => (
   <div className="flex items-center justify-between gap-2"><span className="text-[13px] text-ink-2">{label}</span><span className="text-[13.5px] font-semibold text-ink truncate">{value}</span></div>
 )
@@ -382,7 +541,7 @@ function InventoryTab({ p, canEdit, id, onSaved, search }) {
 }
 
 /* ── Vehicles ── */
-function VehiclesTab({ q, canEdit, canDelete, id, onSaved, navigate }) {
+function VehiclesTab({ q, canEdit, canDelete, id, onSaved }) {
   const toast = useToast()
   const [delT, setDelT] = useState(null)
   const favMut = useMutation({ mutationFn: (plate) => api.patch(`/players/${enc(id)}/vehicles/${enc(plate)}/fav`), onSuccess: onSaved, onError: (e) => toast.error(errMsg(e)) })
@@ -403,7 +562,17 @@ function VehiclesTab({ q, canEdit, canDelete, id, onSaved, navigate }) {
   )
 }
 
-/* ── Flags ── */
+/* ── Properties ── */
+function PropertiesTab({ q }) {
+  return (
+    <Card className="p-0 overflow-hidden">
+      <CardHeader icon={Home} title="Properties" subtitle="Owned housing & assets" />
+      <DataTable columns={houseCols} rows={q.data || []} loading={q.isLoading} error={q.isError} onRetry={q.refetch} rowKey={(r, i) => r.houseId ?? i} emptyIcon={Home} emptyTitle="No properties" />
+    </Card>
+  )
+}
+
+/* ── Flags / History ── */
 function FlagsTab({ flags, canDelete, onSaved }) {
   const toast = useToast()
   const [delT, setDelT] = useState(null)
@@ -413,36 +582,20 @@ function FlagsTab({ flags, canDelete, onSaved }) {
     { key: 'status', header: 'Status', width: 100, render: (f) => { const s = STATUS[f.flagged] || STATUS[0]; return <Badge tone={s[1]}>{s[0]}</Badge> } },
     { key: 'reason', header: 'Reason', render: (f) => <span className="text-ink">{f.reason}</span> },
     { key: 'admin', header: 'Admin Only', width: 100, render: (f) => f.admin_only ? <Badge tone="neutral">Yes</Badge> : <span className="text-ink-3">—</span> },
+    { key: 'by', header: 'Added By', width: 150, cellClass: 'text-ink-2 text-[12px]', render: (f) => f.added_by_name || '—' },
     { key: 'date', header: 'Date', width: 160, cellClass: 'text-ink-3 text-[12px]', render: (f) => dateTime(f.timestamp) },
     (canDelete) && { key: 'a', header: '', width: 56, align: 'right', render: (f) => <RowActions><IconButton size="sm" variant="ghost" className="hover:text-danger hover:bg-danger-soft" onClick={() => setDelT(f)} aria-label="Remove"><Trash2 className="size-4" /></IconButton></RowActions> },
   ].filter(Boolean)
   return (
     <Card className="p-0 overflow-hidden">
-      <CardHeader icon={Flag} title="Flags" subtitle="Legacy per-character flags & soft-bans" />
-      <DataTable columns={cols} rows={flags} rowKey={(f) => f.id} emptyIcon={Flag} emptyTitle="No flags" />
+      <CardHeader icon={Gavel} title="History" subtitle="Flags & soft-bans on this character" />
+      <DataTable columns={cols} rows={flags} rowKey={(f, i) => f.id ?? i} emptyIcon={Gavel} emptyTitle="Clean record" emptyMessage="No flags on record." />
       <ConfirmDialog open={!!delT} onOpenChange={(v) => !v && setDelT(null)} title="Remove Flag" message="Remove this flag?" confirmLabel="Remove" busy={delMut.isPending} onConfirm={() => delMut.mutate(delT.id)} />
     </Card>
   )
 }
 
-/* ── Sanctions history (tied to the player account — spans all characters) ── */
-function SanctionsHistoryTab({ q }) {
-  const cols = [
-    { key: 'type', header: 'Type', width: 120, render: (r) => { const t = SANCTION_TYPES[r.type] || SANCTION_TYPES.warning; const Icon = t.icon; return <Badge tone={t.tone}><Icon className="size-3" />{t.label}</Badge> } },
-    { key: 'reason', header: 'Reason', render: (r) => <span className="text-ink">{r.reason}</span> },
-    { key: 'duration', header: 'Duration', width: 130, render: (r) => (<div className="leading-tight"><div className={cn('text-[12.5px] font-semibold', r.duration === 'Permanent' ? 'text-danger' : 'text-ink')}>{r.duration}</div>{r.expires_at && <div className="text-[10.5px] text-ink-3">until {dateOnly(r.expires_at)}</div>}</div>) },
-    { key: 'by', header: 'Issued By', width: 160, render: (r) => (<div className="leading-tight"><div className="text-[13px] text-ink-2">{r.issued_by}</div><div className="text-[10.5px] text-ink-3">{relativeTime(r.created_at)}</div></div>) },
-    { key: 'status', header: 'Status', width: 110, render: (r) => { const st = SANCTION_STATUS[r.status] || SANCTION_STATUS.expired; return <Badge tone={st.tone} dot={r.status === 'active'}>{st.label}</Badge> } },
-  ]
-  return (
-    <Card className="p-0 overflow-hidden">
-      <CardHeader icon={Gavel} title="Sanctions" subtitle="Account-level — apply across all of this person's characters" />
-      <DataTable columns={cols} rows={q.data || []} loading={q.isLoading} error={q.isError} onRetry={q.refetch} rowKey={(r) => r.id} emptyIcon={Gavel} emptyTitle="Clean record" emptyMessage="No sanctions on this account." />
-    </Card>
-  )
-}
-
-/* ── Transactions ── */
+/* ── Financials ── */
 function TransactionsTab({ q, canEdit, id, onSaved }) {
   const toast = useToast()
   const [delT, setDelT] = useState(null)
@@ -457,6 +610,7 @@ function TransactionsTab({ q, canEdit, id, onSaved }) {
   ].filter(Boolean)
   return (
     <Card className="p-0 overflow-hidden">
+      <CardHeader icon={Receipt} title="Financials" subtitle="Invoices & transfers" />
       <DataTable columns={cols} rows={q.data || []} loading={q.isLoading} error={q.isError} onRetry={q.refetch} rowKey={(t, i) => t.id ?? i} emptyIcon={Receipt} emptyTitle="No transactions" />
       <ConfirmDialog open={!!delT} onOpenChange={(v) => !v && setDelT(null)} title="Delete Transaction" message="Delete this transaction?" confirmLabel="Delete" busy={delMut.isPending} onConfirm={() => delMut.mutate(delT.id)} />
     </Card>
@@ -470,15 +624,15 @@ function AuditTab({ q }) {
     { key: 'by', header: 'Performed By', width: 200, render: (a) => <span className="text-ink-2">{a.performer_name || a.performed_by}</span> },
     { key: 'date', header: 'When', width: 180, cellClass: 'text-ink-3 text-[12px]', render: (a) => dateTime(a.created_at) },
   ]
-  return <Card className="p-0 overflow-hidden"><DataTable columns={cols} rows={q.data || []} loading={q.isLoading} error={q.isError} onRetry={q.refetch} rowKey={(a, i) => i} emptyIcon={ScrollText} emptyTitle="No audit entries" /></Card>
+  return <Card className="p-0 overflow-hidden"><CardHeader icon={ScrollText} title="Audit Log" subtitle="Every staff action on this character" /><DataTable columns={cols} rows={q.data || []} loading={q.isLoading} error={q.isError} onRetry={q.refetch} rowKey={(a, i) => i} emptyIcon={ScrollText} emptyTitle="No audit entries" /></Card>
 }
 
-/* ── Identifiers ── */
-function IdentifiersTab({ q, copy, playerIds }) {
+/* ── Connections ── */
+function ConnectionsTab({ q, copy, playerIds }) {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
       <Card className="p-0">
-        <CardHeader title="Linked Identifiers" />
+        <CardHeader icon={Fingerprint} title="Linked Identifiers" subtitle="All known identifiers for this account" />
         <CardBody className="flex flex-col gap-2">
           {(playerIds || []).length === 0 && <div className="text-[13px] text-ink-3">No identifiers recorded.</div>}
           {(playerIds || []).map((pid, i) => (
@@ -490,7 +644,7 @@ function IdentifiersTab({ q, copy, playerIds }) {
         </CardBody>
       </Card>
       <Card className="p-0">
-        <CardHeader title="Identifier History" />
+        <CardHeader icon={History} title="Connection History" subtitle="Recent IPs & client identifiers" />
         <CardBody>
           {q.isLoading ? <Loading /> : q.isError ? <ErrorState onRetry={q.refetch} /> : !(q.data || []).length ? <EmptyState title="No history" /> : (
             <div className="flex flex-col gap-2">
@@ -510,16 +664,6 @@ function IdentifiersTab({ q, copy, playerIds }) {
   )
 }
 
-/* ── Generic read-only tables ── */
-function SimpleTable({ q, columns, empty }) {
-  return <Card className="p-0 overflow-hidden"><DataTable columns={columns} rows={q.data || []} loading={q.isLoading} error={q.isError} onRetry={q.refetch} rowKey={(r, i) => r.id ?? r.houseId ?? i} emptyTitle={empty} /></Card>
-}
-const phoneCols = [
-  { key: 'phone_number', header: 'Number', render: (r) => <span className="mono text-ink font-medium">{r.phone_number}</span> },
-  { key: 'name', header: 'Name', render: (r) => r.name || '—' },
-  { key: 'social', header: 'Social', render: (r) => (<div className="flex gap-1.5">{r.twitter_username && <Badge tone="neutral">@{r.twitter_username}</Badge>}{r.ig_username && <Badge tone="neutral">{r.ig_username}</Badge>}{r.dc_username && <Badge tone="neutral">{r.dc_username}</Badge>}</div>) },
-  { key: 'last', header: 'Last Seen', width: 150, cellClass: 'text-ink-3 text-[12px]', render: (r) => relativeTime(r.last_seen) },
-]
 const houseCols = [
   { key: 'houseId', header: 'ID', width: 100, render: (r) => <span className="mono text-ink-2 text-[12px]">{r.houseId}</span> },
   { key: 'address', header: 'Address', render: (r) => r.address || '—' },

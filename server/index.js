@@ -1,6 +1,7 @@
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
 const path = require('path');
 
 const { auditLog } = require('./middleware');
@@ -24,6 +25,27 @@ const allowedOrigins = (process.env.CORS_ORIGIN || '')
   .filter(Boolean);
 
 app.set('trust proxy', 1);
+
+// Security headers. The CSP allows the bundled frontend's own assets and inline
+// styles (Tailwind/Vite) while blocking third-party script sources.
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      imgSrc: ["'self'", 'data:', 'blob:'],
+      fontSrc: ["'self'", 'data:'],
+      connectSrc: ["'self'"],
+      objectSrc: ["'none'"],
+      frameAncestors: ["'none'"],
+    },
+  },
+  // served behind a TLS-terminating proxy; let the proxy own HSTS
+  hsts: false,
+  crossOriginEmbedderPolicy: false,
+}));
+
 app.use(cors({
   origin(origin, callback) {
     if (!origin) return callback(null, true);

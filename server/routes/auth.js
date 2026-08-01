@@ -124,6 +124,12 @@ router.put('/staff/:id', authMiddleware, staffOnly, async (req, res) => {
 
 // ── PATCH /api/auth/staff/:id/disable — toggle disabled ──
 router.patch('/staff/:id/disable', authMiddleware, staffOnly, (req, res) => {
+  // Locking yourself out is never intentional, and if you're the last owner it
+  // leaves nobody able to re-enable anyone.
+  if (req.params.id === String(req.user.id)) {
+    return res.status(400).json({ error: 'You cannot disable your own account.' });
+  }
+
   try {
     const user = toggleDisable(req.params.id);
     logDirect(req.user?.username, user.disabled ? 'Disabled staff account' : 'Enabled staff account', user.username, {}, req.ip);
@@ -162,8 +168,22 @@ router.delete('/staff/:id/discord', authMiddleware, staffOnly, (req, res) => {
 
 // ── DELETE /api/auth/staff/:id ──
 router.delete('/staff/:id', authMiddleware, staffOnly, async (req, res) => {
-  try { deleteUser(req.params.id); res.json({ success: true }); }
-  catch (err) { res.status(400).json({ error: err.message }); }
+  if (req.params.id === String(req.user.id)) {
+    return res.status(400).json({ error: 'You cannot delete your own account.' });
+  }
+
+  // Never leave the panel without an owner who can restore access
+  const owners = listUsers().filter(u => u.role === 'owner' && !u.disabled);
+  const target = listUsers().find(u => String(u.id) === String(req.params.id));
+  if (target?.role === 'owner' && owners.length <= 1) {
+    return res.status(400).json({ error: 'Cannot remove the last active owner.' });
+  }
+
+  try {
+    deleteUser(req.params.id);
+    logDirect(req.user?.username, 'Deleted staff account', target?.username, {}, req.ip);
+    res.json({ success: true });
+  } catch (err) { res.status(400).json({ error: err.message }); }
 });
 
 // ────────────────────────────────────────────────────────────

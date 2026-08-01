@@ -15,6 +15,7 @@ export function StatCard({ icon, value, label, sub, tone = 'neutral', onClick, t
   return (
     <Tag
       onClick={onClick}
+      data-tour="stat-cards"
       className={cn(
         'card rounded-2xl p-4 text-left w-full relative overflow-hidden group',
         'transition-[transform,box-shadow,border-color] duration-200',

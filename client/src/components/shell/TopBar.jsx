@@ -5,6 +5,7 @@ import { Kbd } from '../ui/Kbd.jsx'
 import { ThemeToggle } from './ThemeToggle.jsx'
 import { NotificationBell } from './NotificationBell.jsx'
 import { UserMenu } from './UserMenu.jsx'
+import { TourButton } from './TourButton.jsx'
 import { useCommandPalette } from '../../providers/CommandPaletteProvider.jsx'
 import { pageNameForPath } from '../../lib/pageRegistry.js'
 
@@ -38,6 +39,7 @@ export function TopBar() {
       </div>
 
       <button
+        data-tour="global-search"
         onClick={() => open()}
         className="group mx-auto hidden sm:flex items-center gap-2.5 h-9 w-full max-w-[440px] px-3 rounded-xl
                    bg-elevated/60 border border-line text-ink-3 hover:border-line-strong hover:bg-hover transition-colors"
@@ -49,9 +51,10 @@ export function TopBar() {
 
       <div className="flex items-center gap-1.5 ml-auto sm:ml-0 shrink-0">
         <span className="hidden lg:block text-[11.5px] text-ink-3 tnum mr-1">{clock}</span>
-        <ThemeToggle />
-        <NotificationBell />
-        <UserMenu />
+        <TourButton />
+        <span data-tour="theme" className="contents"><ThemeToggle /></span>
+        <span data-tour="notifications" className="contents"><NotificationBell /></span>
+        <span data-tour="user-menu" className="contents"><UserMenu /></span>
       </div>
     </header>
   )

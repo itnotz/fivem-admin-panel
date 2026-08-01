@@ -15,7 +15,7 @@ export function Dock() {
   const items = DESTINATIONS.filter((d) => d.dock && visibleToRole(d, roleDef))
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-[500] flex justify-center pointer-events-none pb-3">
+    <div data-tour="dock" className="fixed inset-x-0 bottom-0 z-[500] flex justify-center pointer-events-none pb-3">
       <RTooltip.Provider delayDuration={120} skipDelayDuration={300}>
         <div
           className="pointer-events-auto flex items-center gap-2 px-3 py-2.5 rounded-[26px] shadow-lg

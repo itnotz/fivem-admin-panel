@@ -26,7 +26,7 @@ export const Select = forwardRef(function Select({ className, children, ...props
 /** Search box with leading icon. */
 export const SearchInput = forwardRef(function SearchInput({ className, wrapClass, ...props }, ref) {
   return (
-    <div className={cn('relative flex-1 min-w-[200px]', wrapClass)}>
+    <div data-tour="page-search" className={cn('relative flex-1 min-w-[200px]', wrapClass)}>
       <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-ink-3 pointer-events-none" />
       <input
         ref={ref}

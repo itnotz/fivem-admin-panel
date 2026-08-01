@@ -9,6 +9,7 @@ import { ThemeProvider } from './providers/ThemeProvider.jsx'
 import { ToastProvider } from './providers/ToastProvider.jsx'
 import { AuthProvider } from './providers/AuthProvider.jsx'
 import { CommandPaletteProvider } from './providers/CommandPaletteProvider.jsx'
+import { TourProvider } from './providers/TourProvider.jsx'
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
@@ -18,7 +19,9 @@ createRoot(document.getElementById('root')).render(
           <ToastProvider>
             <AuthProvider>
               <CommandPaletteProvider>
-                <App />
+                <TourProvider>
+                  <App />
+                </TourProvider>
               </CommandPaletteProvider>
             </AuthProvider>
           </ToastProvider>

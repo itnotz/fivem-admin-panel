@@ -1,9 +1,13 @@
-const express = require('express');
+﻿const express = require('express');
 const db = require('../db');
-const { authMiddleware, logDirect } = require('../middleware');
+const { authMiddleware, requirePage, logDirect } = require('../middleware');
 const router = express.Router();
 
-// All saved queries — SQL is server-side only, never sent to client
+// query-runner is a privileged page: without this every authenticated staff
+// member (including read-only roles) could read the entire database
+const queryOnly = requirePage('query-runner');
+
+// All saved queries â€” SQL is server-side only, never sent to client
 const SAVED_QUERIES = {
   duplicate_plates: {
     title: 'Duplicate Plates',
@@ -84,18 +88,21 @@ function validateSQL(sql) {
   const upper = sql.trim().toUpperCase();
   const ALLOWED = ['SELECT', 'SHOW', 'EXPLAIN', 'DESCRIBE'];
   const BLOCKED  = ['DROP ', 'TRUNCATE ', 'DELETE ', 'INSERT ', 'UPDATE ', 'ALTER ', 'CREATE ', 'GRANT ', 'REVOKE ', 'EXEC ', 'CALL '];
+  // a plain SELECT can still touch the filesystem if the MySQL user has FILE
+  const FILE_OPS = ['OUTFILE', 'DUMPFILE', 'LOAD_FILE', 'LOAD DATA'];
   if (!ALLOWED.some(kw => upper.startsWith(kw))) return 'Only SELECT, SHOW, EXPLAIN, and DESCRIBE queries are permitted.';
   if (BLOCKED.some(kw => upper.includes(kw)))    return 'Destructive keywords detected. Use the SQL Browser for write operations.';
+  if (FILE_OPS.some(kw => upper.includes(kw)))   return 'File system operations are not permitted.';
   return null;
 }
 
-// GET /api/query-runner/saved — returns metadata only, no SQL
-router.get('/saved', authMiddleware, (req, res) => {
+// GET /api/query-runner/saved â€” returns metadata only, no SQL
+router.get('/saved', authMiddleware, queryOnly, (req, res) => {
   res.json(Object.keys(SAVED_QUERIES).map(key => ({ key, title: SAVED_QUERIES[key].title })));
 });
 
-// POST /api/query-runner/saved/:key — run a saved query
-router.post('/saved/:key', authMiddleware, async (req, res) => {
+// POST /api/query-runner/saved/:key â€” run a saved query
+router.post('/saved/:key', authMiddleware, queryOnly, async (req, res) => {
   const q = SAVED_QUERIES[req.params.key];
   if (!q) return res.status(404).json({ error: 'Saved query not found.' });
 
@@ -109,8 +116,8 @@ router.post('/saved/:key', authMiddleware, async (req, res) => {
   }
 });
 
-// POST /api/query-runner/custom — run a validated custom SELECT query
-router.post('/custom', authMiddleware, async (req, res) => {
+// POST /api/query-runner/custom â€” run a validated custom SELECT query
+router.post('/custom', authMiddleware, queryOnly, async (req, res) => {
   const { sql } = req.body || {};
   if (!sql?.trim()) return res.status(400).json({ error: 'No SQL provided.' });
 
@@ -128,8 +135,8 @@ router.post('/custom', authMiddleware, async (req, res) => {
   }
 });
 
-// GET /api/query-runner/history — recent runs from audit logs
-router.get('/history', authMiddleware, async (req, res) => {
+// GET /api/query-runner/history â€” recent runs from audit logs
+router.get('/history', authMiddleware, queryOnly, async (req, res) => {
   try {
     const [rows] = await db.query(
       `SELECT performed_by, action, details, created_at FROM staff_audit_logs WHERE action LIKE 'Query Runner:%' ORDER BY created_at DESC LIMIT 30`

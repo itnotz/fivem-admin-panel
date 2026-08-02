@@ -222,7 +222,7 @@ function MemberDetail({ username, days, onClose }) {
               { label: 'Reports', value: s.reportsClosed },
               { label: 'Active days', value: s.activeDays },
             ].map((m) => (
-              <div key={m.label} className="rounded-lg border border-line bg-surface-2 px-3 py-2">
+              <div key={m.label} className="rounded-lg border border-line bg-elevated px-3 py-2">
                 <div className="text-[18px] font-bold tnum text-ink leading-tight">{m.value.toLocaleString()}</div>
                 <div className="text-[11px] text-ink-3">{m.label}</div>
               </div>
@@ -234,7 +234,7 @@ function MemberDetail({ username, days, onClose }) {
               <div className="text-[12px] font-semibold text-ink-2 mb-2">Sanctions issued</div>
               <div className="flex flex-col gap-1.5 max-h-56 overflow-y-auto">
                 {sanctions.map((x) => (
-                  <div key={x.id} className="flex items-center gap-2 rounded-lg border border-line bg-surface-2 px-2.5 py-1.5">
+                  <div key={x.id} className="flex items-center gap-2 rounded-lg border border-line bg-elevated px-2.5 py-1.5">
                     <Badge tone={x.type === 'ban' ? 'danger' : x.type === 'warning' ? 'warning' : 'neutral'}>{x.type}</Badge>
                     <span className="text-[12px] text-ink truncate flex-1">{x.target_name || x.identifier} — {x.reason}</span>
                     <span className="text-[10.5px] text-ink-3 shrink-0">{dateOnly(x.created_at)}</span>
@@ -251,7 +251,7 @@ function MemberDetail({ username, days, onClose }) {
               : (
                 <div className="flex flex-col gap-1.5 max-h-64 overflow-y-auto">
                   {actions.map((a) => (
-                    <div key={a.id} className="flex items-center gap-2 rounded-lg border border-line bg-surface-2 px-2.5 py-1.5">
+                    <div key={a.id} className="flex items-center gap-2 rounded-lg border border-line bg-elevated px-2.5 py-1.5">
                       <span className="text-[12px] text-ink truncate flex-1">{a.action}</span>
                       {a.target_name && <span className="text-[11px] text-ink-2 truncate max-w-[140px]">{a.target_name}</span>}
                       <span className="text-[10.5px] text-ink-3 shrink-0">{relativeTime(a.created_at)}</span>

@@ -13,12 +13,24 @@ function loadPermsSync() {
 // Old page keys that map to access-control (backward compat during migration)
 const PAGE_ALIASES = { 'access-control': ['access-control', 'staff', 'permissions'] };
 
+/**
+ * Predicate form of the page check.
+ *
+ * requirePage is a guard, but composing surfaces (the dashboard) need to ask
+ * "may this role see X?" without rejecting the request. Both share this so the
+ * rules can't drift apart.
+ */
+function hasPage(roleName, page) {
+  const accepted = PAGE_ALIASES[page] || [page];
+  const role = loadPermsSync()[roleName];
+  if (!role) return false;
+  return !!role.locked || accepted.some(p => (role.pages || []).includes(p));
+}
+
 // Dynamic page-based access check — reads permissions.json on every call
 function requirePage(page) {
-  const accepted = PAGE_ALIASES[page] || [page];
   return (req, res, next) => {
-    const role = loadPermsSync()[req.user?.role];
-    if (role && (role.locked || accepted.some(p => (role.pages || []).includes(p)))) return next();
+    if (hasPage(req.user?.role, page)) return next();
     res.status(403).json({ error: 'Insufficient permissions' });
   };
 }
@@ -185,5 +197,5 @@ const managementOrAdmin = adminOrManagement;
 
 module.exports = {
   authMiddleware, adminOnly, adminOrManagement, managementOnly, managementOrAdmin,
-  requirePage, hasCapability, requireCapability, auditLog, logDirect,
+  requirePage, hasPage, hasCapability, requireCapability, auditLog, logDirect,
 };

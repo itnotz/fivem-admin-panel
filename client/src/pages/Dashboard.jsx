@@ -2,82 +2,88 @@ import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
   Users, Car, Home, Smartphone, Flag, AlertTriangle, FileText,
-  Database, ScanSearch, ChevronRight, Activity, TrendingUp, Clock,
-  PieChart, ShieldAlert, HeartPulse, Trophy, History, Compass,
-  CalendarClock, UserPlus, Radio,
+  Database, ScanSearch, ChevronRight, Activity, Clock, Gavel, Ban,
+  ShieldCheck, ClipboardList, Timer, UserX, Inbox, Search, ScanFace,
 } from 'lucide-react'
 import api from '../lib/api.js'
 import { useAuth } from '../providers/AuthProvider.jsx'
+import { usePermissions } from '../hooks/usePermissions.js'
 import { AmbientCanvas } from '../components/shell/AmbientCanvas.jsx'
 import { BrandMark } from '../components/shell/BrandMark.jsx'
-import { StatCard, Card, CardHeader, CardBody, Badge, Avatar, Loading, IconTile, AnimatedList } from '../components/ui/index.js'
-import { Sparkline, MiniBars, Donut } from '../components/ui/charts.jsx'
-import { money, num, relativeTime, duration } from '../lib/format.js'
+import { StatCard, Card, CardHeader, CardBody, Badge, Avatar, Loading, IconTile } from '../components/ui/index.js'
+import { Sparkline } from '../components/ui/charts.jsx'
+import { num, relativeTime, duration, titleCase } from '../lib/format.js'
+import { cn } from '../lib/cn.js'
 
-const SEV = { high: 'danger', medium: 'warning', low: 'neutral' }
-// Soft accent chip for small inline icons (kept uniform — brand, not rainbow).
+/**
+ * Staffing dashboard.
+ *
+ * Composition is decided by the server: /api/dashboard/staff returns only the
+ * blocks the caller's role may see, and `blocks` lists what arrived. A
+ * moderator gets "my work" and "the queue"; management additionally gets team
+ * performance; technical roles additionally get database health. Nothing is
+ * merely hidden here — absent blocks were never sent.
+ */
+
 const softChip = { background: 'var(--accent-soft)', color: 'var(--accent)' }
+
+/** Response/wait time tone — under 10 min good, over 30 a problem. */
+function waitTone(mins) {
+  if (mins == null) return 'neutral'
+  if (mins <= 10) return 'success'
+  if (mins <= 30) return 'warning'
+  return 'danger'
+}
 
 export default function Dashboard() {
   const navigate = useNavigate()
   const { user } = useAuth()
-  const { data: sum, isLoading } = useQuery({ queryKey: ['dash-summary'], queryFn: () => api.get('/dashboard/summary').then((r) => r.data) })
-  const { data: rep } = useQuery({ queryKey: ['dash-reports'], queryFn: () => api.get('/dashboard/report-widgets').then((r) => r.data) })
-  const { data: feed = [] } = useQuery({ queryKey: ['notifications'], queryFn: () => api.get('/notifications').then((r) => r.data), refetchInterval: 60_000 })
+  const { pages, isLocked } = usePermissions()
+
+  const { data, isLoading } = useQuery({
+    queryKey: ['dash-staff'],
+    queryFn: () => api.get('/dashboard/staff').then((r) => r.data),
+    refetchInterval: 120_000,
+  })
+
+  // World counts stay available to roles that can see characters, but they are
+  // context now rather than the headline.
+  const canSeeWorld = isLocked || pages.includes('players')
+  const { data: sum } = useQuery({
+    queryKey: ['dash-summary'],
+    queryFn: () => api.get('/dashboard/summary').then((r) => r.data),
+    enabled: canSeeWorld,
+  })
 
   if (isLoading) return <Loading label="Loading dashboard" />
+
+  const has = (b) => (data?.blocks || []).includes(b)
+  const me = data?.me || {}
+  const queue = data?.queue || {}
+  const mod = data?.moderation || {}
+  const team = data?.team || {}
+  const health = data?.health?.checks || []
   const c = sum?.counts || {}
-  const health = sum?.health || []
-  const issues = health.filter((h) => h.status === 'issue' || h.status === 'warn').length
-  const now = new Date()
-  const hour = now.getHours()
+
+  const hour = new Date().getHours()
   const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
-  const dateStr = now.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
-  const timeStr = now.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
-
-  // Decorative metrics share the brand accent; only Flags + Alerts carry a
-  // semantic colour, because they actually signal "needs attention".
-  const kpis = [
-    { icon: Users, tone: 'accent', value: num(c.players), label: 'Characters', route: '/players' },
-    { icon: Car, tone: 'accent', value: num(c.vehicles), label: 'Vehicles', route: '/vehicles' },
-    { icon: Home, tone: 'accent', value: num(c.houses), label: 'Properties', route: '/housing' },
-    { icon: Smartphone, tone: 'accent', value: num(c.phones), label: 'Phones', route: '/phones' },
-    { icon: Flag, tone: 'warning', value: num(c.activeFlags), label: 'Active Flags', route: '/flagged' },
-    { icon: AlertTriangle, tone: 'danger', value: num(issues), label: 'DB Alerts', route: '/content-audit' },
-  ]
-
-  // Distribution donut: a single-hue accent ramp so it reads as one palette.
-  const entitySegments = [
-    { label: 'Characters', value: c.players || 0, color: 'var(--accent)' },
-    { label: 'Vehicles', value: c.vehicles || 0, color: 'color-mix(in srgb, var(--accent) 64%, #fff)' },
-    { label: 'Properties', value: c.houses || 0, color: 'color-mix(in srgb, var(--accent) 40%, var(--ink-3))' },
-    { label: 'Phones', value: c.phones || 0, color: 'var(--ink-3)' },
-  ]
-  // Status donut stays semantic (the colours mean something here).
-  const sb = rep?.statusBreakdown || {}
-  const statusSegments = [
-    { label: 'Closed', value: sb.closed || 0, color: 'var(--green)' },
-    { label: 'In Progress', value: sb.in_progress || 0, color: 'var(--accent)' },
-    { label: 'Pending', value: sb.pending || 0, color: 'var(--amber)' },
-    { label: 'Other', value: sb.other || 0, color: 'var(--ink-3)' },
-  ]
 
   const shortcuts = [
-    { label: 'Characters', icon: Users, route: '/players' },
-    { label: 'Flagged', icon: Flag, route: '/flagged' },
-    { label: 'Vehicles', icon: Car, route: '/vehicles' },
-    { label: 'Phones', icon: Smartphone, route: '/phones' },
-    { label: 'Housing', icon: Home, route: '/housing' },
-    { label: 'SQL Browser', icon: Database, route: '/sql-browser' },
-    { label: 'Reports', icon: FileText, route: '/reports' },
-    { label: 'Content Audit', icon: ScanSearch, route: '/content-audit' },
-  ]
+    { label: 'Reports', icon: FileText, route: '/reports', page: 'reports' },
+    { label: 'Sanctions', icon: Gavel, route: '/sanctions', page: 'sanctions' },
+    { label: 'Flagged', icon: Flag, route: '/flagged', page: 'flagged' },
+    { label: 'Dossier', icon: ScanFace, route: '/dossier', page: 'dossier' },
+    { label: 'Activity', icon: Search, route: '/activity', page: 'activity' },
+    { label: 'Characters', icon: Users, route: '/players', page: 'players' },
+    { label: 'Staff Report', icon: ClipboardList, route: '/staff-report', page: 'staff-report' },
+    { label: 'SQL Browser', icon: Database, route: '/sql-browser', page: 'sql-browser' },
+  ].filter((s) => isLocked || pages.includes(s.page))
 
   return (
     <div>
       {/* Hero */}
       <div
-        className="relative overflow-hidden rounded-3xl border border-line mb-6"
+        className="relative overflow-hidden rounded-3xl border border-line mb-5"
         style={{ background: 'linear-gradient(135deg, color-mix(in srgb, var(--accent) 9%, var(--canvas-2)) 0%, var(--canvas-2) 55%)' }}
       >
         <AmbientCanvas variant="dashboard" />
@@ -91,213 +97,263 @@ export default function Dashboard() {
               <h1 className="text-[28px] font-bold tracking-tight text-ink mt-1.5">
                 Welcome back, <span className="text-gradient">{user?.username}</span>
               </h1>
-              <p className="text-[13px] text-ink-2 mt-1">Here's what's happening across the server today.</p>
+              <p className="text-[13px] text-ink-2 mt-1 flex items-center gap-2">
+                <Badge tone="accent">{titleCase(user?.role || '')}</Badge>
+                <span>Your view is scoped to what your role can action.</span>
+              </p>
             </div>
           </div>
-          <div className="flex flex-col items-end gap-2">
-            <div className="flex items-center gap-1.5 text-[13px] font-medium text-ink-2">
-              <CalendarClock className="size-4 text-ink-3" />{dateStr} · {timeStr}
-            </div>
-            <div className="flex items-center gap-2">
-              <Badge tone="success" dot>Database Online</Badge>
-              <Badge tone={issues ? 'warning' : 'neutral'}>{issues ? `${issues} health alert${issues !== 1 ? 's' : ''}` : 'All systems normal'}</Badge>
-            </div>
-          </div>
+          {has('queue') && (
+            <button
+              onClick={() => navigate('/reports')}
+              className="text-left rounded-2xl border border-line bg-elevated/60 px-5 py-4 hover:bg-hover transition-colors"
+            >
+              <div className={cn('text-[30px] font-bold tnum leading-none',
+                queue.openReports > 0 ? 'text-warning' : 'text-ink')}>
+                {num(queue.openReports)}
+              </div>
+              <div className="text-[12px] text-ink-3 mt-1">open reports waiting</div>
+              {queue.oldestOpenMinutes != null && queue.openReports > 0 && (
+                <div className="text-[11px] text-danger mt-0.5">oldest {duration(queue.oldestOpenMinutes)}</div>
+              )}
+            </button>
+          )}
         </div>
       </div>
 
-      {/* KPIs */}
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 mb-6">
-        {kpis.map((k) => (
-          <StatCard key={k.label} icon={k.icon} tone={k.tone} value={k.value} label={k.label} onClick={() => navigate(k.route)} />
-        ))}
+      {/* ── My Work — everyone ───────────────────────────────────────── */}
+      <SectionTitle icon={Activity} title="My Work" sub={`Your activity over the last ${data?.days ?? 30} days`} />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+        <StatCard icon={Activity} tone="accent" value={num(me.actions)} label="Panel Actions" sub={`${num(me.activeDays)} active days`} />
+        <StatCard icon={Gavel} tone={me.sanctions > 0 ? 'danger' : 'neutral'} value={num(me.sanctions)} label="Sanctions Issued" sub="By you" />
+        <StatCard icon={FileText} tone="accent" value={num(me.reportsClosed)} label="Reports Closed" sub="By you" />
+        <StatCard
+          icon={Timer} tone={waitTone(me.avgCloseMinutes)}
+          value={me.avgCloseMinutes != null ? `${me.avgCloseMinutes}m` : '—'}
+          label="Your Avg Response" sub={me.lastActive ? `last active ${relativeTime(me.lastActive)}` : 'no activity yet'}
+        />
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
-        {/* Left / main */}
-        <div className="xl:col-span-2 flex flex-col gap-5">
-          {/* Reports overview */}
-          <Card className="p-0 overflow-hidden">
-            <CardHeader icon={FileText} title="Reports Overview" subtitle="Player report activity" aside={<Badge tone="accent">{num(rep?.openReports || 0)} open</Badge>} />
-            <CardBody>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-5">
-                <Metric icon={FileText} label="Today" value={num(rep?.today || 0)} />
-                <Metric icon={TrendingUp} label="This Week" value={num(rep?.thisWeek || 0)} delta={rep?.weekChange} />
-                <Metric icon={Clock} label="Avg Close" value={rep?.avgCloseMinutes != null ? duration(rep.avgCloseMinutes) : '—'} />
-                <Metric icon={Activity} label="Self-Closed" value={`${rep?.selfClosedPct || 0}%`} />
-                <Metric icon={Users} label="Top Closer" value={rep?.topCloserToday?.closed_by_name || '—'} small />
-                <Metric icon={FileText} label="Open" value={num(rep?.openReports || 0)} />
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-wide text-ink-3 mb-2">30-Day Trend</div>
-                  <Sparkline data={rep?.dailyTrend30 || []} />
+      <div className="grid lg:grid-cols-2 gap-4 mb-6">
+        <Card className="overflow-hidden p-0">
+          <CardHeader icon={Activity} title="Your Recent Actions" subtitle="Everything you do is audited" />
+          {me.recent?.length ? (
+            <div className="divide-y divide-line/70">
+              {me.recent.map((a) => (
+                <div key={a.id} className="flex items-center gap-3 px-5 py-2.5">
+                  <span className="size-1.5 rounded-full bg-accent shrink-0" />
+                  <span className="text-[13px] text-ink flex-1 truncate">{a.action}</span>
+                  <span className="text-[11px] text-ink-3 shrink-0">{relativeTime(a.created_at)}</span>
                 </div>
-                <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-wide text-ink-3 mb-2">Last 7 Days</div>
-                  <MiniBars data={rep?.dailyVolume || []} labels={rep?.dailyLabels7 || []} />
-                </div>
-              </div>
-            </CardBody>
-          </Card>
+              ))}
+            </div>
+          ) : (
+            <CardBody><p className="text-[13px] text-ink-3">No recorded actions yet.</p></CardBody>
+          )}
+        </Card>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-            <Card className="p-0">
-              <CardHeader icon={PieChart} title="Entity Distribution" />
-              <CardBody><Donut segments={entitySegments} centerLabel={num((c.players || 0) + (c.vehicles || 0) + (c.houses || 0) + (c.phones || 0))} centerSub="total records" /></CardBody>
-            </Card>
-            <Card className="p-0">
-              <CardHeader icon={Activity} title="Reports by Status" />
-              <CardBody><Donut segments={statusSegments} centerLabel={num(statusSegments.reduce((a, s) => a + s.value, 0))} centerSub="reports" /></CardBody>
-            </Card>
+        {/* Shortcuts, filtered to what this role can actually open */}
+        <Card>
+          <CardHeader icon={ChevronRight} title="Jump To" subtitle="Pages available to your role" />
+          <CardBody className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {shortcuts.map((s) => (
+              <button
+                key={s.route} onClick={() => navigate(s.route)}
+                className="flex flex-col items-center gap-2 rounded-xl border border-line bg-elevated px-2 py-3 hover:bg-hover hover:-translate-y-0.5 transition-all"
+              >
+                <span className="grid place-items-center size-9 rounded-[10px]" style={softChip}>
+                  <s.icon className="size-4" />
+                </span>
+                <span className="text-[11.5px] text-ink-2 text-center leading-tight">{s.label}</span>
+              </button>
+            ))}
+          </CardBody>
+        </Card>
+      </div>
+
+      {/* ── Queue — reports / flagged ─────────────────────────────────── */}
+      {has('queue') && (
+        <>
+          <SectionTitle icon={Inbox} title="The Queue" sub="What is waiting on staff right now" />
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 mb-4">
+            <StatCard icon={Inbox} tone={queue.openReports > 0 ? 'warning' : 'success'} value={num(queue.openReports)} label="Open Reports" sub="Not yet closed" />
+            {queue.unclaimedReports != null && (
+              <StatCard icon={UserX} tone={queue.unclaimedReports > 0 ? 'danger' : 'success'} value={num(queue.unclaimedReports)} label="Unclaimed" sub="Nobody has picked these up" />
+            )}
+            <StatCard icon={Flag} tone={queue.activeFlags > 0 ? 'warning' : 'neutral'} value={num(queue.activeFlags)} label="Active Flags" sub="Players needing review" />
           </div>
 
-          {/* DB health */}
-          <Card className="p-0">
-            <CardHeader icon={HeartPulse} title="Database Health" subtitle="Integrity checks" />
-            <CardBody>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                {health.map((h) => (
-                  <button key={h.key} onClick={() => h.route && navigate(h.route)} className="text-left rounded-xl border border-line p-3 hover:bg-hover hover:border-line-strong transition-colors">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[12.5px] font-medium text-ink truncate">{h.label}</span>
-                      <span className="size-2 rounded-full" style={{ background: `var(--${h.status === 'ok' ? 'green' : h.status === 'warn' ? 'amber' : h.status === 'issue' ? 'red' : 'ink-3'})` }} />
+          <Card className="overflow-hidden p-0 mb-6">
+            <CardHeader icon={Clock} title="Longest Waiting" subtitle="Oldest unresolved reports first" />
+            {queue.items?.length ? (
+              <div className="divide-y divide-line/70">
+                {queue.items.map((it) => (
+                  <button
+                    key={it.id} onClick={() => navigate(it.route)}
+                    className="w-full flex items-center gap-3 px-5 py-3 text-left hover:bg-hover transition-colors"
+                  >
+                    <IconTile icon={FileText} tone={waitTone(it.waitingMinutes)} size="sm" />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[13px] text-ink truncate">{it.title}</div>
+                      {it.player && <div className="text-[11.5px] text-ink-3 truncate">{it.player}</div>}
                     </div>
-                    <div className="text-[20px] font-bold tnum text-ink mt-1">{num(h.count)}</div>
+                    <Badge tone={waitTone(it.waitingMinutes)}>{duration(it.waitingMinutes)}</Badge>
                   </button>
                 ))}
               </div>
-            </CardBody>
+            ) : (
+              <CardBody><p className="text-[13px] text-ink-3">Queue is clear — nothing waiting.</p></CardBody>
+            )}
           </Card>
-        </div>
+        </>
+      )}
 
-        {/* Right sidebar */}
-        <div className="flex flex-col gap-5">
-          <Card className="p-0">
-            <CardHeader icon={Radio} title="Live Activity" subtitle="Latest broadcasts" aside={<Badge tone="accent" dot>Live</Badge>} />
-            <CardBody>
-              {feed.length === 0 ? (
-                <div className="text-[13px] text-ink-3 py-2">No recent activity.</div>
-              ) : (
-                <AnimatedList delay={700}>
-                  {feed.slice(0, 6).map((n) => <ActivityItem key={n.id} n={n} />)}
-                </AnimatedList>
-              )}
-            </CardBody>
-          </Card>
-
-          <Card className="p-0">
-            <CardHeader icon={CalendarClock} title="Today at a Glance" />
-            <CardBody className="flex flex-col gap-3">
-              <Glance icon={UserPlus} label="New Characters" value={sum?.glance?.newChars} />
-              <Glance icon={Car} label="Vehicle Changes" value={sum?.glance?.vehicleEdits} />
-              <Glance icon={Home} label="Property Changes" value={sum?.glance?.propertyEdits} />
-              <Glance icon={ShieldAlert} label="Staff Edits" value={sum?.glance?.staffEdits} />
-              <Glance icon={AlertTriangle} label="Health Issues" value={sum?.glance?.issues} alert />
-            </CardBody>
-          </Card>
-
-          <Card className="p-0">
-            <CardHeader icon={ShieldAlert} title="Risk Watchlist" />
-            <CardBody className="flex flex-col gap-2.5">
-              {(sum?.watchlist || []).length === 0 && <div className="text-[13px] text-ink-3">Nothing flagged.</div>}
-              {(sum?.watchlist || []).map((w) => (
-                <button key={w.key} onClick={() => w.route && navigate(w.route)} className="text-left flex items-start gap-3 rounded-xl p-2.5 -mx-1 hover:bg-hover transition-colors">
-                  <span className="mt-1 size-2 rounded-full shrink-0" style={{ background: `var(--${w.severity === 'high' ? 'red' : w.severity === 'medium' ? 'amber' : 'ink-3'})` }} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[13px] font-semibold text-ink">{w.title}</span>
-                    <span className="block text-[12px] text-ink-3">{w.desc}</span>
-                  </span>
-                  <Badge tone={SEV[w.severity]}>{w.count}</Badge>
-                </button>
-              ))}
-            </CardBody>
-          </Card>
-
-          <Card className="p-0">
-            <CardHeader icon={Trophy} title="Richest Characters" />
-            <CardBody className="flex flex-col gap-1">
-              {(sum?.topRich || []).map((p, i) => (
-                <button key={p.identifier} onClick={() => navigate(`/players/${encodeURIComponent(p.identifier)}`)} className="flex items-center gap-3 rounded-xl p-2 -mx-1 hover:bg-hover transition-colors text-left">
-                  <span className="w-5 text-center text-[12px] font-bold tnum" style={{ color: i === 0 ? 'var(--accent)' : 'var(--ink-3)' }}>{i + 1}</span>
-                  <Avatar name={p.name} size="sm" />
-                  <span className="flex-1 text-[13px] font-medium text-ink truncate">{p.name}</span>
-                  <span className="text-[12.5px] font-semibold text-ink tnum">{money(p.bank + (p.cash || 0))}</span>
-                </button>
-              ))}
-            </CardBody>
-          </Card>
-
-          <Card className="p-0">
-            <CardHeader icon={History} title="Recently Viewed" />
-            <CardBody className="flex flex-col gap-1">
-              {(sum?.recentViews || []).map((v, i) => (
-                <button key={i} onClick={() => v.identifier && navigate(`/players/${encodeURIComponent(v.identifier)}`)} className="flex items-center gap-3 rounded-xl p-2 -mx-1 hover:bg-hover transition-colors text-left">
-                  <Avatar name={v.title} size="sm" />
-                  <span className="flex-1 min-w-0">
-                    <span className="block text-[13px] font-medium text-ink truncate">{v.title}</span>
-                    <span className="block text-[11px] text-ink-3">{v.by} · {relativeTime(v.at)}</span>
-                  </span>
-                  <ChevronRight className="size-4 text-ink-3" />
-                </button>
-              ))}
-            </CardBody>
-          </Card>
-        </div>
-      </div>
-
-      {/* Shortcuts */}
-      <Card className="p-0 mt-5">
-        <CardHeader icon={Compass} title="Investigation Shortcuts" />
-        <CardBody>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {shortcuts.map((s) => (
-              <button key={s.label} onClick={() => navigate(s.route)} className="group flex items-center gap-3 rounded-xl border border-line p-3 hover:bg-hover hover:border-line-strong transition-colors text-left">
-                <IconTile icon={s.icon} size="sm" />
-                <span className="text-[13px] font-medium text-ink">{s.label}</span>
-                <ChevronRight className="size-4 text-ink-3 ml-auto opacity-0 group-hover:opacity-100 transition-opacity" />
-              </button>
-            ))}
+      {/* ── Moderation — sanctions page ───────────────────────────────── */}
+      {has('moderation') && (
+        <>
+          <SectionTitle icon={Gavel} title="Moderation" sub={`Disciplinary activity over ${data?.days ?? 30} days`} />
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 mb-4">
+            <StatCard icon={Gavel} tone="accent" value={num(mod.total)} label="Sanctions Issued" sub="All staff" />
+            <StatCard icon={Ban} tone={mod.activeBans > 0 ? 'danger' : 'neutral'} value={num(mod.activeBans)} label="Active Bans" sub="Currently enforced" />
+            <StatCard icon={Clock} tone={mod.expiringSoon > 0 ? 'warning' : 'neutral'} value={num(mod.expiringSoon)} label="Expiring Soon" sub="Next 24 hours" />
           </div>
-        </CardBody>
-      </Card>
+
+          <div className="grid lg:grid-cols-2 gap-4 mb-6">
+            <Card className="overflow-hidden p-0">
+              <CardHeader icon={Gavel} title="Recent Sanctions" subtitle="Latest disciplinary actions" />
+              {mod.recent?.length ? (
+                <div className="divide-y divide-line/70">
+                  {mod.recent.map((s) => (
+                    <div key={s.id} className="flex items-center gap-3 px-5 py-2.5">
+                      <Badge tone={s.type === 'ban' ? 'danger' : s.type === 'warning' ? 'warning' : 'neutral'}>{s.type}</Badge>
+                      <span className="text-[13px] text-ink flex-1 truncate">{s.target_name || 'Unknown'}</span>
+                      <span className="text-[11px] text-ink-3 shrink-0">{s.issued_by}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <CardBody><p className="text-[13px] text-ink-3">No sanctions recorded.</p></CardBody>
+              )}
+            </Card>
+
+            {mod.byDay?.length > 1 && (
+              <Card>
+                <CardHeader icon={Activity} title="Sanction Volume" subtitle="Per day across the window" />
+                <CardBody><Sparkline data={mod.byDay.map((d) => Number(d.count))} height={72} /></CardBody>
+              </Card>
+            )}
+          </div>
+        </>
+      )}
+
+      {/* ── Team — staff-report page (management tier) ────────────────── */}
+      {has('team') && (
+        <>
+          <SectionTitle icon={ShieldCheck} title="Team" sub="How the staff team is performing" />
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 mb-4">
+            <StatCard icon={ShieldCheck} tone="accent" value={`${num(team.activeCount)}/${num(team.staffCount)}`} label="Active Staff" sub="With logged activity" />
+            <StatCard icon={UserX} tone={team.inactive?.length ? 'warning' : 'success'} value={num(team.inactive?.length)} label="Inactive" sub="No activity in window" />
+            <StatCard icon={ClipboardList} tone="accent" value={num(team.leaderboard?.[0]?.actions)} label="Top Contributor" sub={team.leaderboard?.[0]?.username || '—'} onClick={() => navigate('/staff-report')} />
+          </div>
+
+          <div className="grid lg:grid-cols-2 gap-4 mb-6">
+            <Card className="overflow-hidden p-0">
+              <CardHeader
+                icon={ClipboardList} title="Most Active Staff" subtitle="By panel actions"
+                aside={<button onClick={() => navigate('/staff-report')} className="text-[12px] text-accent hover:underline">Full report</button>}
+              />
+              <div className="divide-y divide-line/70">
+                {(team.leaderboard || []).map((s) => (
+                  <div key={s.username} className="flex items-center gap-3 px-5 py-2.5">
+                    <Avatar name={s.username} size="sm" />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[13px] text-ink truncate">{s.username}</div>
+                      <div className="text-[11px] text-ink-3">{titleCase(s.role)}</div>
+                    </div>
+                    <span className="text-[13px] tnum text-ink-2">{num(s.actions)}</span>
+                  </div>
+                ))}
+              </div>
+            </Card>
+
+            <Card className="overflow-hidden p-0">
+              <CardHeader icon={UserX} title="Needs a Nudge" subtitle="Staff with no recorded activity" />
+              {team.inactive?.length ? (
+                <div className="divide-y divide-line/70">
+                  {team.inactive.map((s) => (
+                    <div key={s.username} className="flex items-center gap-3 px-5 py-2.5">
+                      <Avatar name={s.username} size="sm" />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[13px] text-ink truncate">{s.username}</div>
+                        <div className="text-[11px] text-ink-3">{titleCase(s.role)}</div>
+                      </div>
+                      <span className="text-[11px] text-ink-3">
+                        {s.lastActive ? relativeTime(s.lastActive) : 'never active'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <CardBody><p className="text-[13px] text-ink-3">Everyone has been active. Nothing to chase.</p></CardBody>
+              )}
+            </Card>
+          </div>
+        </>
+      )}
+
+      {/* ── Server & database — technical roles ───────────────────────── */}
+      {(canSeeWorld || has('health')) && (
+        <>
+          <SectionTitle icon={Database} title="Server" sub="Population and database integrity" />
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+            {canSeeWorld && <>
+              <StatCard icon={Users} tone="accent" value={num(c.players)} label="Characters" onClick={() => navigate('/players')} />
+              <StatCard icon={Car} tone="accent" value={num(c.vehicles)} label="Vehicles" onClick={() => navigate('/vehicles')} />
+              <StatCard icon={Home} tone="accent" value={num(c.houses)} label="Properties" onClick={() => navigate('/housing')} />
+              <StatCard icon={Smartphone} tone="accent" value={num(c.phones)} label="Phones" onClick={() => navigate('/phones')} />
+            </>}
+          </div>
+
+          {has('health') && health.length > 0 && (
+            <Card className="overflow-hidden p-0 mb-6">
+              <CardHeader icon={ScanSearch} title="Database Integrity" subtitle="Automated consistency checks" />
+              <div className="divide-y divide-line/70">
+                {health.map((h) => (
+                  <button
+                    key={h.key} onClick={() => navigate(h.route)}
+                    className="w-full flex items-center gap-3 px-5 py-2.5 text-left hover:bg-hover transition-colors"
+                  >
+                    <IconTile
+                      icon={h.status === 'ok' ? ShieldCheck : AlertTriangle}
+                      tone={h.status === 'issue' ? 'danger' : h.status === 'warn' ? 'warning' : 'success'}
+                      size="sm"
+                    />
+                    <span className="text-[13px] text-ink flex-1">{h.label}</span>
+                    <Badge tone={h.status === 'issue' ? 'danger' : h.status === 'warn' ? 'warning' : 'success'}>
+                      {h.count}
+                    </Badge>
+                  </button>
+                ))}
+              </div>
+            </Card>
+          )}
+        </>
+      )}
     </div>
   )
 }
 
-const FEED_DOT = { info: 'bg-accent', warning: 'bg-warning', urgent: 'bg-danger' }
-function ActivityItem({ n }) {
+/** Consistent section heading between dashboard blocks. */
+function SectionTitle({ icon: Icon, title, sub }) {
   return (
-    <div className="w-full flex items-start gap-2.5 rounded-xl border border-line bg-surface/50 px-3 py-2.5">
-      <span className={`mt-1.5 size-1.5 rounded-full shrink-0 ${FEED_DOT[n.priority] || 'bg-ink-3'}`} />
-      <span className="min-w-0 flex-1">
-        <span className="block text-[12.5px] font-semibold text-ink truncate">{n.title}</span>
-        <span className="block text-[12px] text-ink-3 line-clamp-1">{n.message}</span>
-        <span className="block text-[11px] text-ink-3 mt-0.5">{relativeTime(n.created_at)}</span>
+    <div className="flex items-center gap-2.5 mb-3">
+      <span className="grid place-items-center size-7 rounded-lg" style={softChip}>
+        <Icon className="size-3.5" />
       </span>
-    </div>
-  )
-}
-
-function Metric({ icon: Icon, label, value, delta, small }) {
-  return (
-    <div className="rounded-xl border border-line p-3">
-      <div className="flex items-center gap-2 mb-1.5">
-        <span className="grid place-items-center size-6 rounded-md shrink-0" style={softChip}><Icon className="size-3.5" /></span>
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-3">{label}</span>
+      <div>
+        <h2 className="text-[15px] font-bold text-ink leading-tight">{title}</h2>
+        {sub && <p className="text-[11.5px] text-ink-3">{sub}</p>}
       </div>
-      <div className={`font-bold text-ink ${small ? 'text-[15px] truncate' : 'text-[22px] tnum'}`}>{value}</div>
-      {delta != null && <div className={`text-[11px] font-semibold ${delta >= 0 ? 'text-success' : 'text-danger'}`}>{delta >= 0 ? '+' : ''}{delta}% vs last week</div>}
-    </div>
-  )
-}
-
-function Glance({ icon: Icon, label, value, alert }) {
-  return (
-    <div className="flex items-center gap-2.5">
-      <span className="grid place-items-center size-7 rounded-lg shrink-0" style={softChip}><Icon className="size-3.5" /></span>
-      <span className="text-[13px] text-ink-2 flex-1">{label}</span>
-      <span className={`text-[14px] font-bold tnum ${alert && value ? 'text-warning' : 'text-ink'}`}>{value ?? '—'}</span>
     </div>
   )
 }

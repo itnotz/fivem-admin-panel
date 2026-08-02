@@ -57,6 +57,8 @@ app.use(express.json());
 app.use(auditLog);
 
 app.use('/api/dashboard', require('./routes/dashboard'));
+// Role-aware staffing view; shares the /api/dashboard prefix but owns /staff.
+app.use('/api/dashboard', require('./routes/staff-dashboard'));
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/players', require('./routes/players'));
 app.use('/api/jobs', require('./routes/jobs'));

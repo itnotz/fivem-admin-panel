@@ -166,7 +166,7 @@ function Report({ identifier }) {
         ) : (
           <CardBody className="flex flex-col gap-2.5">
             {linkedAccounts.map((link) => (
-              <div key={link.licenseHash} className="rounded-xl border border-line bg-surface-2 p-3">
+              <div key={link.licenseHash} className="rounded-xl border border-line bg-elevated p-3">
                 <div className="flex items-center gap-2 flex-wrap mb-2">
                   <span className="text-[11px] mono text-ink-3 truncate">{shortId(link.licenseHash, 8)}</span>
                   {link.reasons.map((r) => <Badge key={r} tone="warning">{r}</Badge>)}
@@ -267,7 +267,7 @@ function Report({ identifier }) {
             : (
               <CardBody className="flex flex-col gap-1.5 max-h-72 overflow-y-auto">
                 {vehicles.map((v) => (
-                  <div key={v.plate} className="flex items-center gap-2 rounded-lg border border-line bg-surface-2 px-2.5 py-1.5">
+                  <div key={v.plate} className="flex items-center gap-2 rounded-lg border border-line bg-elevated px-2.5 py-1.5">
                     <span className="rounded-md border border-warning/35 bg-warning-soft px-1.5 py-0.5 text-[10.5px] font-bold mono text-warning">{v.plate}</span>
                     <span className="text-[12.5px] text-ink truncate flex-1">{v.model || 'unknown model'}</span>
                     <Badge tone={v.stored ? 'success' : 'neutral'}>{v.stored ? 'stored' : 'out'}</Badge>
@@ -287,7 +287,7 @@ function Report({ identifier }) {
             {properties.length > 0 && (
               <div className="flex flex-col gap-1.5 max-h-40 overflow-y-auto">
                 {properties.map((p, i) => (
-                  <div key={i} className="flex items-center gap-2 rounded-lg border border-line bg-surface-2 px-2.5 py-1.5">
+                  <div key={i} className="flex items-center gap-2 rounded-lg border border-line bg-elevated px-2.5 py-1.5">
                     <Home className="size-3.5 text-ink-3 shrink-0" />
                     <span className="text-[12.5px] text-ink truncate flex-1">{p.name}</span>
                     <span className="text-[11.5px] tnum text-ink-3">{money(p.price)}</span>
@@ -355,7 +355,7 @@ function Detail({ label, value, mono = false, span = false }) {
 
 function Mini({ label, value, tone }) {
   return (
-    <div className="rounded-lg border border-line bg-surface-2 px-3 py-2">
+    <div className="rounded-lg border border-line bg-elevated px-3 py-2">
       <div className={cn('text-[17px] font-bold tnum leading-tight', tone === 'danger' ? 'text-danger' : 'text-ink')}>{value}</div>
       <div className="text-[11px] text-ink-3">{label}</div>
     </div>

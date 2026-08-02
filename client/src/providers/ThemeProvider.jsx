@@ -1,16 +1,28 @@
 import { createContext, useContext, useCallback, useEffect, useMemo, useState } from 'react'
 
-/** Apple-system accent palette (kept in sync with the head script in index.html). */
+/**
+ * Accent palette (kept in sync with the head script in index.html).
+ *
+ * `ink` is the text/glyph colour that sits ON an accent fill. It is per-accent
+ * because these differ in lightness: white reads on the mid-tone blue, but the
+ * lighter teal/green/amber need dark ink to stay legible on primary buttons.
+ *
+ * Note the green, amber and red options collide with the semantic tones used
+ * throughout the panel (success / warning / danger). Blue and teal are the only
+ * two that keep status colours unambiguous.
+ */
+const INK_DARK = '#0B1016'
+
 export const ACCENT_DEFS = {
-  blue:   { base: '#8FBFD4', soft: 'rgba(143,191,212,0.16)', hover: '#A4CFE0', ring: 'rgba(143,191,212,0.40)' },
-  teal:   { base: '#30B0C7', soft: 'rgba(48,176,199,0.14)', hover: '#5AC8DA', ring: 'rgba(48,176,199,0.32)' },
-  green:  { base: '#34C759', soft: 'rgba(52,199,89,0.14)',  hover: '#4CD964', ring: 'rgba(52,199,89,0.32)' },
-  red:    { base: '#FF453A', soft: 'rgba(255,69,58,0.14)',  hover: '#FF6961', ring: 'rgba(255,69,58,0.32)' },
-  amber:  { base: '#FF9F0A', soft: 'rgba(255,159,10,0.14)', hover: '#FFB340', ring: 'rgba(255,159,10,0.32)' },
+  blue:   { base: '#3B82F6', soft: 'rgba(59,130,246,0.16)',  hover: '#60A5FA', ring: 'rgba(59,130,246,0.40)', ink: '#FFFFFF' },
+  teal:   { base: '#30B0C7', soft: 'rgba(48,176,199,0.14)',  hover: '#5AC8DA', ring: 'rgba(48,176,199,0.32)', ink: INK_DARK },
+  green:  { base: '#34C759', soft: 'rgba(52,199,89,0.14)',   hover: '#4CD964', ring: 'rgba(52,199,89,0.32)',  ink: INK_DARK },
+  red:    { base: '#FF453A', soft: 'rgba(255,69,58,0.14)',   hover: '#FF6961', ring: 'rgba(255,69,58,0.32)',  ink: INK_DARK },
+  amber:  { base: '#FF9F0A', soft: 'rgba(255,159,10,0.14)',  hover: '#FFB340', ring: 'rgba(255,159,10,0.32)', ink: INK_DARK },
 }
 
 export const ACCENT_OPTIONS = [
-  { key: 'blue', label: 'Blue', color: '#8FBFD4' },
+  { key: 'blue', label: 'Blue', color: '#3B82F6' },
   { key: 'teal', label: 'Teal', color: '#30B0C7' },
   { key: 'green', label: 'Green', color: '#34C759' },
   { key: 'amber', label: 'Amber', color: '#FF9F0A' },
@@ -44,6 +56,7 @@ export function applyAccent(key) {
   el.style.setProperty('--accent-soft', a.soft)
   el.style.setProperty('--accent-hover', a.hover)
   el.style.setProperty('--accent-ring', a.ring)
+  el.style.setProperty('--accent-ink', a.ink)
 }
 
 const ThemeContext = createContext(null)

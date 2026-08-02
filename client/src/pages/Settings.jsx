@@ -8,6 +8,7 @@ import { useTheme, ACCENT_OPTIONS } from '../providers/ThemeProvider.jsx'
 import { useToast } from '../providers/ToastProvider.jsx'
 import { titleCase, dateTime, initials } from '../lib/format.js'
 import { PageHeader, Card, CardHeader, CardBody, Tabs, Field, Input, Button, Badge, Avatar } from '../components/ui/index.js'
+import { BrandMark, APP_NAME, APP_TAGLINE } from '../components/shell/BrandMark.jsx'
 import { cn } from '../lib/cn.js'
 
 const TABS = [
@@ -125,8 +126,8 @@ function About() {
       <CardHeader title="About" />
       <CardBody className="flex flex-col gap-4">
         <div className="flex items-center gap-3">
-          <div className="size-12 grid place-items-center"><img src="/bluebird-logo.png" alt="BlueBirdRP" className="size-full object-contain" /></div>
-          <div><div className="text-[16px] font-bold text-ink">BlueBirdRP Admin</div><div className="text-[12.5px] text-ink-3">Staff Administration Portal</div></div>
+          <BrandMark size="md" />
+          <div><div className="text-[16px] font-bold text-ink">{APP_NAME}</div><div className="text-[12.5px] text-ink-3">{APP_TAGLINE}</div></div>
         </div>
         <div className="flex flex-col gap-2.5 text-[13px]">
           <Row label="Interface" value="React · Apple-style rebuild" />

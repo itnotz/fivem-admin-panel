@@ -2,9 +2,13 @@
 @import 'tailwindcss';
 
 /* ════════════════════════════════════════════════════════════════
-   BLUEBIRD RP — Apple-style design system
+   ARGUS — Apple-style design system
    Light frosted glass · full dark mode · runtime accent
    Theme switches by [data-theme] on <html>; accent set via CSS vars.
+
+   Colour is semantic here: red = danger (active bans), amber = warning
+   (slow response), green = success (paid/stored). Keep the accent clear
+   of those three families so status stays readable at a glance.
    ════════════════════════════════════════════════════════════════ */
 
 /* ── Dark (default) value table ─────────────────────────────────── */
@@ -78,11 +82,15 @@
 
 /* Accent defaults (overwritten at runtime by ThemeProvider / head script) */
 :root {
-  --accent:       #8FBFD4;
-  --accent-soft:  rgba(143, 191, 212, 0.16);
-  --accent-hover: #A4CFE0;
-  --accent-ring:  rgba(143, 191, 212, 0.40);
-  --accent-ink:   #0B1016;  /* dark text/glyph color to sit ON the light accent */
+  --accent:       #3B82F6;
+  --accent-soft:  rgba(59, 130, 246, 0.16);
+  --accent-hover: #60A5FA;
+  --accent-ring:  rgba(59, 130, 246, 0.40);
+  /* Text/glyph colour sitting ON an accent fill (primary buttons, active
+     pagination). White against #3B82F6 is ~3.7:1 — fine for the semibold
+     button labels used here; drop the accent to #2563EB if you want a
+     straight AA pass on normal-weight text. */
+  --accent-ink:   #FFFFFF;
 }
 
 /* ── Map design tokens → Tailwind utilities (v4 @theme) ──────────── */

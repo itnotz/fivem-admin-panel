@@ -9,6 +9,7 @@ import {
 import api from '../lib/api.js'
 import { useAuth } from '../providers/AuthProvider.jsx'
 import { AmbientCanvas } from '../components/shell/AmbientCanvas.jsx'
+import { BrandMark } from '../components/shell/BrandMark.jsx'
 import { StatCard, Card, CardHeader, CardBody, Badge, Avatar, Loading, IconTile, AnimatedList } from '../components/ui/index.js'
 import { Sparkline, MiniBars, Donut } from '../components/ui/charts.jsx'
 import { money, num, relativeTime, duration } from '../lib/format.js'
@@ -82,7 +83,7 @@ export default function Dashboard() {
         <AmbientCanvas variant="dashboard" />
         <div className="relative z-10 px-7 py-8 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <img src="/bluebird-logo.png" alt="BlueBirdRP" className="size-20 object-contain shrink-0" />
+            <BrandMark size="lg" />
             <div>
               <div className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.08em] text-accent">
                 <span className="size-1.5 rounded-full bg-accent" />{greet}
@@ -90,7 +91,7 @@ export default function Dashboard() {
               <h1 className="text-[28px] font-bold tracking-tight text-ink mt-1.5">
                 Welcome back, <span className="text-gradient">{user?.username}</span>
               </h1>
-              <p className="text-[13px] text-ink-2 mt-1">Here's what's happening across BlueBirdRP today.</p>
+              <p className="text-[13px] text-ink-2 mt-1">Here's what's happening across the server today.</p>
             </div>
           </div>
           <div className="flex flex-col items-end gap-2">

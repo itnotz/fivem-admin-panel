@@ -4,9 +4,10 @@ import { motion } from 'framer-motion'
 import { User, Lock, Eye, EyeOff, ArrowRight, ShieldCheck } from 'lucide-react'
 import { useAuth } from '../providers/AuthProvider.jsx'
 import { Particles, ScrollVelocityContainer, ScrollVelocityRow } from '../components/ui/index.js'
+import { BrandMark, APP_NAME, APP_TAGLINE } from '../components/shell/BrandMark.jsx'
 import { errMsg } from '../lib/api.js'
 
-const TICKER = ['Secure Access', 'All Actions Audited', 'Encrypted Session', 'BlueBirdRP', 'Staff Operations Panel']
+const TICKER = ['Secure Access', 'All Actions Audited', 'Encrypted Session', APP_NAME, APP_TAGLINE]
 
 const DISCORD_ERRORS = {
   not_linked: 'Discord account not linked. Link it in Access Control.',
@@ -89,9 +90,9 @@ export default function Login() {
       >
         <div className="glass-strong rounded-[28px] shadow-lg p-8 sm:p-10">
           <div className="flex flex-col items-center text-center mb-7">
-            <img src="/bluebird-logo.png" alt="BlueBirdRP" className="size-24 object-contain mb-3" />
+            <BrandMark size="xl" className="mb-3" />
             <h1 className="text-[22px] font-bold tracking-tight text-ink">Welcome back</h1>
-            <p className="text-[13px] text-ink-3 mt-1">Sign in to the BlueBirdRP panel</p>
+            <p className="text-[13px] text-ink-3 mt-1">Sign in to the {APP_NAME.toLowerCase()}</p>
           </div>
 
           <form onSubmit={submit} className="flex flex-col gap-3.5" autoComplete="off">

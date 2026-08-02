@@ -5,7 +5,7 @@ import {
   Copy, Ban, Trash2, Pencil, Check, X, Plus, Star, ChevronDown, MoreHorizontal,
   ExternalLink, Globe,
   User, Package, Car, Home, Flag, Receipt, ScrollText, Fingerprint, History, Gavel,
-  Wallet, Clock, Users, Activity, Landmark, Banknote, FileText,
+  Wallet, Clock, Users, Activity, Landmark, Banknote, FileText, ShieldCheck,
 } from 'lucide-react'
 import api, { errMsg } from '../lib/api.js'
 import { usePermissions } from '../hooks/usePermissions.js'
@@ -116,7 +116,13 @@ export default function PlayerProfile() {
         className="relative overflow-hidden rounded-3xl border border-line mb-5"
         style={{ background: 'linear-gradient(135deg, color-mix(in srgb, var(--accent) 10%, var(--canvas-2)) 0%, var(--canvas-2) 62%)' }}
       >
-        <img src="/bluebird-logo.png" aria-hidden alt="" className="pointer-events-none absolute -right-5 -bottom-10 size-48 object-contain opacity-[0.06]" />
+        {/* Decorative watermark — drawn from the accent token so it follows the
+            runtime accent instead of shipping a per-server logo asset. */}
+        <ShieldCheck
+          aria-hidden
+          className="pointer-events-none absolute -right-6 -bottom-12 size-48 opacity-[0.06] text-accent"
+          strokeWidth={1.4}
+        />
         <div className="relative z-10 p-5 sm:p-6 flex flex-wrap items-start gap-x-8 gap-y-5">
           {/* Identity */}
           <div className="flex items-start gap-4 min-w-[260px] flex-1">

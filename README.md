@@ -1,6 +1,10 @@
-# FiveM Admin Panel
+# ARGUS
 
-A web dashboard for administering an ESX-based FiveM roleplay server — browse and edit players, vehicles, properties, jobs, finances and moderation records without touching SQL.
+A staff operations panel for ESX-based FiveM roleplay servers — browse and edit players, vehicles, properties, jobs, finances and moderation records without touching SQL, and run read-only reports over the lot.
+
+Named for the hundred-eyed watchman of Greek myth, which is roughly the job: see everything, miss nothing.
+
+The panel ships **server-agnostic** — no community logo or name is baked in. The brand mark is drawn from the accent token, so renaming means editing `APP_NAME` in `client/src/components/shell/BrandMark.jsx` and nothing else.
 
 Built because moderating a roleplay server otherwise means running hand-written queries against a live production database, which is slow and easy to get wrong.
 

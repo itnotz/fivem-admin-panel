@@ -156,6 +156,8 @@ async function seed() {
   await run('users (identity)', `
     UPDATE users SET
       accounts = ?, inventory = ?, job = ?, job_grade = ?,
+      ssn = COALESCE(NULLIF(ssn,''), ?),
+      created_at = COALESCE(created_at, ?),
       dateofbirth = COALESCE(NULLIF(dateofbirth,''), ?),
       sex = COALESCE(NULLIF(sex,''), ?),
       height = COALESCE(height, ?),
@@ -166,6 +168,8 @@ async function seed() {
       JSON.stringify({ money: 4820, bank: 156830, black_money: 1250 }),
       JSON.stringify(INVENTORY),
       'police', 3,
+      '412-88-7190',        // Citizen ID reads from ssn on this schema
+      daysAgo(287),         // account creation date
       '1991-04-17', 'm', 182, '555-0182',
       `${HOUSE_PREFIX}vinewood`, hoursAgo(3),
       ID,

@@ -453,7 +453,9 @@ function OverviewTab({ p, accounts, netWorth, sm, id, canEdit, onSaved, editMode
         <Card className="p-0">
           <CardHeader icon={Fingerprint} title="Account & Connections" />
           <CardBody className="flex flex-col gap-2.5">
-            <Row label="Citizen ID" value={p.citizenid || '—'} />
+            {/* ESX has no `citizenid` column; the closest stable identity on
+                this schema is the SSN, falling back to the numeric row id. */}
+            <Row label="Citizen ID" value={p.citizenid || p.ssn || (p.id != null ? `#${p.id}` : '—')} />
             <Row label="Account Created" value={sm.first_seen ? dateTime(sm.first_seen) : '—'} />
             <div className="flex items-center justify-between gap-2">
               <span className="text-[13px] text-ink-2">Linked Characters</span>

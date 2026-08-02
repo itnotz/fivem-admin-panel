@@ -1,6 +1,7 @@
 const express = require('express');
 const db = require('../db');
 const { authMiddleware, adminOrManagement, requirePage } = require('../middleware');
+const { hasColumns, pickColumn } = require('../lib/schema');
 
 const router = express.Router();
 // Every route in this router requires read access to the `players` page.
@@ -125,14 +126,27 @@ router.get('/:identifier/summary', authMiddleware, async (req, res) => {
   try { const [[mdt]] = await db.query(`SELECT id FROM mdt_char_profiles WHERE identifier = ? LIMIT 1`, [identifier]); out.hasMdtProfile = !!mdt; } catch { out.hasMdtProfile = null; }
   try { const [[idc]] = await db.query(`SELECT COUNT(*) as n FROM users_identifiers WHERE license_hash = ?`, [hash]); out.hasIdentifiers = Number(idc.n) > 0; } catch { out.hasIdentifiers = null; }
   try { const [[ipc]] = await db.query(`SELECT COUNT(DISTINCT ip) as n FROM users_identifiers WHERE license_hash = ? AND ip IS NOT NULL AND ip != ''`, [hash]); out.ipCount = Number(ipc.n)||0; } catch { out.ipCount = 0; }
+  // `fivem` is absent on a stock users_identifiers table. Naming it made the
+  // whole query fail, so every platform identifier silently disappeared and the
+  // profile showed only the licence.
   try {
-    const [idRows] = await db.query(`SELECT DISTINCT steam, discord, fivem FROM users_identifiers WHERE license_hash = ?`, [hash]);
+    const platformCols = [];
+    for (const col of ['steam', 'discord', 'fivem', 'live', 'xbl']) {
+      if (await hasColumns('users_identifiers', [col])) platformCols.push(col);
+    }
     const ids = new Set();
     ids.add('license:' + hash);
-    for (const row of idRows) {
-      if (row.steam)   ids.add(row.steam.startsWith('steam:')   ? row.steam   : 'steam:'   + row.steam);
-      if (row.discord) ids.add(row.discord.startsWith('discord:') ? row.discord : 'discord:' + row.discord);
-      if (row.fivem)   ids.add(row.fivem.startsWith('fivem:')   ? row.fivem   : 'fivem:'   + row.fivem);
+    if (platformCols.length) {
+      const [idRows] = await db.query(
+        `SELECT DISTINCT ${platformCols.map(c => `\`${c}\``).join(', ')}
+         FROM users_identifiers WHERE license_hash = ?`, [hash]
+      );
+      for (const row of idRows) {
+        for (const col of platformCols) {
+          const val = row[col];
+          if (val) ids.add(String(val).startsWith(`${col}:`) ? String(val) : `${col}:${val}`);
+        }
+      }
     }
     out.playerIdentifiers = [...ids];
   } catch { out.playerIdentifiers = ['license:' + hash]; }
@@ -140,8 +154,26 @@ router.get('/:identifier/summary', authMiddleware, async (req, res) => {
   try { const [[mu]] = await db.query(`SELECT created_at FROM staff_audit_logs WHERE target=? AND action='Edited player money' ORDER BY created_at DESC LIMIT 1`, [identifier]); out.lastMoneyUpdate = mu?.created_at || null; } catch { out.lastMoneyUpdate = null; }
   try { const [[ju]] = await db.query(`SELECT created_at FROM staff_audit_logs WHERE target=? AND action='Edited player job' ORDER BY created_at DESC LIMIT 1`, [identifier]); out.lastJobUpdate = ju?.created_at || null; } catch { out.lastJobUpdate = null; }
   try { const [[ls]] = await db.query(`SELECT last_seen FROM users WHERE identifier = ?`, [identifier]); out.last_seen = ls?.last_seen || null; } catch { out.last_seen = null; }
-  try { const [[fs]] = await db.query(`SELECT MIN(recorded_at) as first_seen FROM users_identifiers WHERE license_hash = ?`, [hash]); out.first_seen = fs?.first_seen || null; } catch { out.first_seen = null; }
-  try { const [[cip]] = await db.query(`SELECT ip FROM users_identifiers WHERE license_hash = ? AND ip IS NOT NULL AND ip != '' ORDER BY recorded_at DESC LIMIT 1`, [hash]); out.currentIp = cip?.ip || null; } catch { out.currentIp = null; }
+  // users_identifiers stamps connections with `last_seen`; `recorded_at` does
+  // not exist, so both of these used to fail and report null.
+  const seenCol = (await pickColumn('users_identifiers', ['recorded_at', 'last_seen', 'created_at'])) || null;
+  try {
+    if (!seenCol) throw new Error('no timestamp column');
+    const [[fs]] = await db.query(
+      `SELECT MIN(\`${seenCol}\`) as first_seen FROM users_identifiers WHERE license_hash = ?`, [hash]);
+    out.first_seen = fs?.first_seen || null;
+  } catch { out.first_seen = null; }
+  // Fall back to the character's own creation date when no connection history
+  // exists, so "Account Created" is not blank for a character that has one.
+  if (!out.first_seen) {
+    try { const [[cr]] = await db.query(`SELECT created_at FROM users WHERE identifier = ?`, [identifier]); out.first_seen = cr?.created_at || null; } catch {}
+  }
+  try {
+    const order = seenCol ? `ORDER BY \`${seenCol}\` DESC` : 'ORDER BY id DESC';
+    const [[cip]] = await db.query(
+      `SELECT ip FROM users_identifiers WHERE license_hash = ? AND ip IS NOT NULL AND ip != '' ${order} LIMIT 1`, [hash]);
+    out.currentIp = cip?.ip || null;
+  } catch { out.currentIp = null; }
   try { const [[msz]] = await db.query(`SELECT LENGTH(metadata) as sz FROM users WHERE identifier = ?`, [identifier]); out.metadataSize = Number(msz?.sz || 0); } catch { out.metadataSize = 0; }
 
   res.json(out);
@@ -337,21 +369,43 @@ router.get('/:identifier/vehicles', authMiddleware, async (req, res) => {
   const { identifier } = req.params;
   const hash = identifier.includes(':') ? identifier.split(':').slice(1).join(':') : identifier;
   try {
+    // `obtained`, `registration`, `isBoosted` and `fav` exist on some forks but
+    // not on a stock owned_vehicles table. Naming them unconditionally made the
+    // whole query fail with ER_BAD_FIELD_ERROR, so the Vehicles tab errored on
+    // every character. Select what the schema actually has.
+    const OPTIONAL = ['obtained', 'registration', 'isBoosted', 'fav'];
+    const present = [];
+    for (const col of OPTIONAL) {
+      if (await hasColumns('owned_vehicles', [col])) present.push(col);
+    }
+    const extra = present.length ? ', ' + present.map((c) => `\`${c}\``).join(', ') : '';
+
     const [vehicles] = await db.query(
-      `SELECT owner, plate, model, stored, in_garage, job, type, parking, impound, mileage, nickname, stolen, last_accessed, obtained, registration, isBoosted, fav
+      `SELECT owner, plate, model, vehicle, stored, in_garage, job, type,
+              parking, impound, mileage, nickname, stolen, last_accessed${extra}
        FROM owned_vehicles
        WHERE owner LIKE ?
        ORDER BY plate ASC`,
       [`char%:${hash}`]
     );
+
     const parsed = vehicles.map(v => {
+      // The display model lives in the flat column on some rows and inside the
+      // `vehicle` JSON blob on others; fall back rather than showing nothing.
+      let model = v.model || null;
+      if (!model && v.vehicle) {
+        try {
+          const blob = typeof v.vehicle === 'string' ? JSON.parse(v.vehicle) : v.vehicle;
+          model = blob?.model || null;
+        } catch { /* leave null */ }
+      }
       return {
-        plate: v.plate, model: v.model || null, stored: v.stored, in_garage: v.in_garage,
+        plate: v.plate, model, stored: v.stored, in_garage: v.in_garage,
         job: v.job, type: v.type, parking: v.parking, impound: v.impound,
         mileage: v.mileage, nickname: v.nickname || null, stolen: v.stolen,
         last_accessed: v.last_accessed, character: v.owner.split(':')[0],
-        obtained: v.obtained || null, registration: v.registration || null,
-        isBoosted: v.isBoosted, fav: v.fav
+        obtained: v.obtained ?? null, registration: v.registration ?? null,
+        isBoosted: v.isBoosted ?? null, fav: v.fav ?? null,
       };
     });
     res.json(parsed);

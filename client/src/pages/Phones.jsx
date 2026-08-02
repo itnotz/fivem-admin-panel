@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
-import { Pencil, Trash2, Smartphone, Bird, Camera, Lock, BadgeCheck } from 'lucide-react'
+import { Pencil, Trash2, Smartphone, Bird, Camera, Lock, BadgeCheck, User, AtSign, Hash } from 'lucide-react'
 import api, { errMsg } from '../lib/api.js'
 import { useDebounce } from '../hooks/useDebounce.js'
 import { usePermissions } from '../hooks/usePermissions.js'
 import { useToast } from '../providers/ToastProvider.jsx'
 import { dateTime } from '../lib/format.js'
 import {
-  PageHeader, Card, SearchInput, DataTable, RowActions, IconButton, Badge,
-  Pagination, Modal, ConfirmDialog, Field, Input, Button,
+  ListPage, SearchInput, RowActions, IconButton, Badge,
+  Modal, ConfirmDialog, Field, Input, Button,
 } from '../components/ui/index.js'
 
 export default function Phones() {
@@ -94,18 +94,31 @@ export default function Phones() {
     },
   ]
 
+  // Counts come from the rows already loaded, so they describe the current
+  // page rather than the whole table — labelled accordingly.
+  const linked = rows.filter((r) => r.owner_name).length
+  const withSocial = rows.filter((r) => r.twitter_username || r.ig_username || r.dc_username).length
+
   return (
-    <div>
-      <PageHeader title="Phones" subtitle={`${total.toLocaleString()} registered phones`} />
-      <div className="flex items-center gap-3 mb-4">
+    <ListPage
+      title="Phones"
+      subtitle={`${total.toLocaleString()} registered phones`}
+      stats={[
+        { icon: Smartphone, label: 'Registered Phones', value: total.toLocaleString(), sub: 'All devices' },
+        { icon: User, label: 'Linked to a Character', value: linked, sub: 'On this page' },
+        { icon: AtSign, label: 'With Social Accounts', value: withSocial, sub: 'On this page' },
+        { icon: Hash, label: 'Showing', value: rows.length, sub: `Page ${page}` },
+      ]}
+      filters={
         <SearchInput value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search number, name, owner…" />
-      </div>
-
-      <Card className="overflow-hidden p-0">
-        <DataTable columns={columns} rows={rows} loading={isLoading} error={isError} onRetry={refetch} rowKey={(ph) => ph.id} emptyIcon={Smartphone} emptyTitle="No phones found" />
-        {total > 0 && <Pagination page={page} total={total} limit={limit} onPage={setPage} pageSizes={[25, 50, 100]} onLimit={setLimit} />}
-      </Card>
-
+      }
+      table={{
+        columns, rows, loading: isLoading, error: isError, onRetry: refetch,
+        rowKey: (ph) => ph.id, emptyIcon: Smartphone, emptyTitle: 'No phones found',
+        emptyMessage: 'No phones match your search.',
+      }}
+      pagination={{ page, total, limit, onPage: setPage, onLimit: setLimit }}
+    >
       <Modal open={!!editT} onOpenChange={(v) => !v && setEditT(null)} title="Edit Phone" description={editT ? `ID ${editT.id}` : undefined}
         footer={<><Button variant="ghost" onClick={() => setEditT(null)} disabled={saveMut.isPending}>Cancel</Button><Button variant="primary" onClick={() => saveMut.mutate({ id: editT.id, body: form })} disabled={saveMut.isPending}>{saveMut.isPending ? 'Saving…' : 'Save'}</Button></>}>
         <Field label="Phone Number"><Input className="mono" value={form.phone_number || ''} onChange={(e) => setForm({ ...form, phone_number: e.target.value })} placeholder="555-0100" /></Field>
@@ -115,7 +128,7 @@ export default function Phones() {
       <ConfirmDialog open={!!delT} onOpenChange={(v) => !v && setDelT(null)} title="Delete Phone"
         message={delT ? `Delete phone ${delT.phone_number}${delT.owner_name ? ` (${delT.owner_name})` : ''}? This cannot be undone.` : ''}
         confirmLabel="Yes, delete" busy={delMut.isPending} onConfirm={() => delMut.mutate(delT.id)} />
-    </div>
+    </ListPage>
   )
 }
 

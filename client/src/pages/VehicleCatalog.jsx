@@ -11,7 +11,11 @@ import { PageHeader, Card, SearchInput, FilterChips, DataTable, RowActions, Icon
 export default function VehicleCatalog() {
   const qc = useQueryClient()
   const toast = useToast()
-  const { canEdit, canDelete } = usePermissions()
+  const { can } = usePermissions()
+  // Controls ask for the exact action they perform, so they hide for roles
+  // whose permissions no longer cover it.
+  const canEdit = can('catalog.modelEdit')
+  const canDelete = can('catalog.modelDelete')
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('')
   const [page, setPage] = useState(1)

@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const db = require('./db');
 const { findById } = require('./users');
+const { actionDef } = require('./config/actions');
 require('dotenv').config();
 
 const PERMS_PATH = path.join(__dirname, 'config/permissions.json');
@@ -13,12 +14,112 @@ function loadPermsSync() {
 // Old page keys that map to access-control (backward compat during migration)
 const PAGE_ALIASES = { 'access-control': ['access-control', 'staff', 'permissions'] };
 
+/**
+ * Predicate form of the page check.
+ *
+ * requirePage is a guard, but composing surfaces (the dashboard) need to ask
+ * "may this role see X?" without rejecting the request. Both share this so the
+ * rules can't drift apart.
+ */
+function hasPage(roleName, page) {
+  const accepted = PAGE_ALIASES[page] || [page];
+  const role = loadPermsSync()[roleName];
+  if (!role) return false;
+  return !!role.locked || accepted.some(p => (role.pages || []).includes(p));
+}
+
 // Dynamic page-based access check — reads permissions.json on every call
 function requirePage(page) {
-  const accepted = PAGE_ALIASES[page] || [page];
   return (req, res, next) => {
-    const role = loadPermsSync()[req.user?.role];
-    if (role && (role.locked || accepted.some(p => (role.pages || []).includes(p)))) return next();
+    if (hasPage(req.user?.role, page)) return next();
+    res.status(403).json({ error: 'Insufficient permissions' });
+  };
+}
+
+/**
+ * May this role *write* to `page`?
+ *
+ * `canEdit` is global, which cannot express "read characters, but write
+ * flags" — granting canEdit to let a moderator manage flags would also unlock
+ * character editing. `pagesWrite` is the per-page answer.
+ *
+ * Roles predating pagesWrite fall back to the old behaviour (global canEdit
+ * plus read access to the page), so existing definitions keep working.
+ */
+function hasPageWrite(roleName, page) {
+  const role = loadPermsSync()[roleName];
+  if (!role) return false;
+  if (role.locked) return true;
+  if (!hasPage(roleName, page)) return false;
+  if (Array.isArray(role.pagesWrite)) {
+    const accepted = PAGE_ALIASES[page] || [page];
+    return accepted.some(p => role.pagesWrite.includes(p));
+  }
+  return role.canEdit === true;
+}
+
+function requirePageWrite(page) {
+  return (req, res, next) => {
+    if (hasPageWrite(req.user?.role, page)) return next();
+    res.status(403).json({ error: 'You do not have write access to this page' });
+  };
+}
+
+/**
+ * May this role perform a specific action?
+ *
+ * The finest of the three tiers. A role that carries an `actions` list is
+ * governed by it — the Access Control panel writes the complete set of enabled
+ * toggles, so a key that is absent is switched off. A role with no list falls
+ * back to coarse page-write access, which is what every role did before
+ * actions existed.
+ *
+ * An action is always additionally bounded by its page: granting
+ * `character.money` to a role that cannot write to `players` does nothing, so
+ * a stale toggle can never widen access on its own.
+ */
+function hasAction(roleName, actionKey) {
+  const role = loadPermsSync()[roleName];
+  if (!role) return false;
+  if (role.locked) return true;
+
+  const def = actionDef(actionKey);
+  // Unknown key: fail closed rather than silently allowing a typo'd guard.
+  if (!def) return false;
+  if (!hasPageWrite(roleName, def.page)) return false;
+
+  if (Array.isArray(role.actions)) return role.actions.includes(actionKey);
+  return true; // no fine-grained list — page-write already said yes
+}
+
+function requireAction(actionKey) {
+  return (req, res, next) => {
+    if (hasAction(req.user?.role, actionKey)) return next();
+    const def = actionDef(actionKey);
+    res.status(403).json({
+      error: def ? `Your role cannot ${def.label.toLowerCase()}` : 'Insufficient permissions',
+    });
+  };
+}
+
+/**
+ * Capability check — the fine-grained flags in permissions.json
+ * (canViewIPs, canViewSensitive, canExport, canRunWriteSQL …) that sit
+ * alongside the coarse `pages` list.
+ *
+ * `locked` roles (owner) hold every capability. Everyone else must have the
+ * flag set explicitly, so a new capability defaults to closed.
+ */
+function hasCapability(roleName, capability) {
+  const role = loadPermsSync()[roleName];
+  if (!role) return false;
+  return !!role.locked || role[capability] === true;
+}
+
+/** Route guard form of hasCapability. */
+function requireCapability(capability) {
+  return (req, res, next) => {
+    if (hasCapability(req.user?.role, capability)) return next();
     res.status(403).json({ error: 'Insufficient permissions' });
   };
 }
@@ -161,4 +262,9 @@ function managementOnly(req, res, next) {
 // Kept as alias for backwards compat
 const managementOrAdmin = adminOrManagement;
 
-module.exports = { authMiddleware, adminOnly, adminOrManagement, managementOnly, managementOrAdmin, requirePage, auditLog, logDirect };
+module.exports = {
+  authMiddleware, adminOnly, adminOrManagement, managementOnly, managementOrAdmin,
+  requirePage, hasPage, hasPageWrite, requirePageWrite,
+  hasAction, requireAction, hasCapability, requireCapability,
+  auditLog, logDirect,
+};

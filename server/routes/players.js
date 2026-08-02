@@ -1,8 +1,14 @@
 const express = require('express');
 const db = require('../db');
-const { authMiddleware, adminOrManagement } = require('../middleware');
+const { authMiddleware, requirePage, requirePageWrite, requireAction, hasAction } = require('../middleware');
+const { hasColumns, pickColumn } = require('../lib/schema');
 
 const router = express.Router();
+// Every route in this router requires read access to the `players` page.
+// Applied at the router level so a new endpoint cannot be added without a
+// gate; individual routes layer their own write/role checks on top.
+router.use(authMiddleware, requirePage('players'));
+
 
 // GET /api/players/stats
 router.get('/stats', authMiddleware, async (req, res) => {
@@ -120,14 +126,27 @@ router.get('/:identifier/summary', authMiddleware, async (req, res) => {
   try { const [[mdt]] = await db.query(`SELECT id FROM mdt_char_profiles WHERE identifier = ? LIMIT 1`, [identifier]); out.hasMdtProfile = !!mdt; } catch { out.hasMdtProfile = null; }
   try { const [[idc]] = await db.query(`SELECT COUNT(*) as n FROM users_identifiers WHERE license_hash = ?`, [hash]); out.hasIdentifiers = Number(idc.n) > 0; } catch { out.hasIdentifiers = null; }
   try { const [[ipc]] = await db.query(`SELECT COUNT(DISTINCT ip) as n FROM users_identifiers WHERE license_hash = ? AND ip IS NOT NULL AND ip != ''`, [hash]); out.ipCount = Number(ipc.n)||0; } catch { out.ipCount = 0; }
+  // `fivem` is absent on a stock users_identifiers table. Naming it made the
+  // whole query fail, so every platform identifier silently disappeared and the
+  // profile showed only the licence.
   try {
-    const [idRows] = await db.query(`SELECT DISTINCT steam, discord, fivem FROM users_identifiers WHERE license_hash = ?`, [hash]);
+    const platformCols = [];
+    for (const col of ['steam', 'discord', 'fivem', 'live', 'xbl']) {
+      if (await hasColumns('users_identifiers', [col])) platformCols.push(col);
+    }
     const ids = new Set();
     ids.add('license:' + hash);
-    for (const row of idRows) {
-      if (row.steam)   ids.add(row.steam.startsWith('steam:')   ? row.steam   : 'steam:'   + row.steam);
-      if (row.discord) ids.add(row.discord.startsWith('discord:') ? row.discord : 'discord:' + row.discord);
-      if (row.fivem)   ids.add(row.fivem.startsWith('fivem:')   ? row.fivem   : 'fivem:'   + row.fivem);
+    if (platformCols.length) {
+      const [idRows] = await db.query(
+        `SELECT DISTINCT ${platformCols.map(c => `\`${c}\``).join(', ')}
+         FROM users_identifiers WHERE license_hash = ?`, [hash]
+      );
+      for (const row of idRows) {
+        for (const col of platformCols) {
+          const val = row[col];
+          if (val) ids.add(String(val).startsWith(`${col}:`) ? String(val) : `${col}:${val}`);
+        }
+      }
     }
     out.playerIdentifiers = [...ids];
   } catch { out.playerIdentifiers = ['license:' + hash]; }
@@ -135,15 +154,33 @@ router.get('/:identifier/summary', authMiddleware, async (req, res) => {
   try { const [[mu]] = await db.query(`SELECT created_at FROM staff_audit_logs WHERE target=? AND action='Edited player money' ORDER BY created_at DESC LIMIT 1`, [identifier]); out.lastMoneyUpdate = mu?.created_at || null; } catch { out.lastMoneyUpdate = null; }
   try { const [[ju]] = await db.query(`SELECT created_at FROM staff_audit_logs WHERE target=? AND action='Edited player job' ORDER BY created_at DESC LIMIT 1`, [identifier]); out.lastJobUpdate = ju?.created_at || null; } catch { out.lastJobUpdate = null; }
   try { const [[ls]] = await db.query(`SELECT last_seen FROM users WHERE identifier = ?`, [identifier]); out.last_seen = ls?.last_seen || null; } catch { out.last_seen = null; }
-  try { const [[fs]] = await db.query(`SELECT MIN(recorded_at) as first_seen FROM users_identifiers WHERE license_hash = ?`, [hash]); out.first_seen = fs?.first_seen || null; } catch { out.first_seen = null; }
-  try { const [[cip]] = await db.query(`SELECT ip FROM users_identifiers WHERE license_hash = ? AND ip IS NOT NULL AND ip != '' ORDER BY recorded_at DESC LIMIT 1`, [hash]); out.currentIp = cip?.ip || null; } catch { out.currentIp = null; }
+  // users_identifiers stamps connections with `last_seen`; `recorded_at` does
+  // not exist, so both of these used to fail and report null.
+  const seenCol = (await pickColumn('users_identifiers', ['recorded_at', 'last_seen', 'created_at'])) || null;
+  try {
+    if (!seenCol) throw new Error('no timestamp column');
+    const [[fs]] = await db.query(
+      `SELECT MIN(\`${seenCol}\`) as first_seen FROM users_identifiers WHERE license_hash = ?`, [hash]);
+    out.first_seen = fs?.first_seen || null;
+  } catch { out.first_seen = null; }
+  // Fall back to the character's own creation date when no connection history
+  // exists, so "Account Created" is not blank for a character that has one.
+  if (!out.first_seen) {
+    try { const [[cr]] = await db.query(`SELECT created_at FROM users WHERE identifier = ?`, [identifier]); out.first_seen = cr?.created_at || null; } catch {}
+  }
+  try {
+    const order = seenCol ? `ORDER BY \`${seenCol}\` DESC` : 'ORDER BY id DESC';
+    const [[cip]] = await db.query(
+      `SELECT ip FROM users_identifiers WHERE license_hash = ? AND ip IS NOT NULL AND ip != '' ${order} LIMIT 1`, [hash]);
+    out.currentIp = cip?.ip || null;
+  } catch { out.currentIp = null; }
   try { const [[msz]] = await db.query(`SELECT LENGTH(metadata) as sz FROM users WHERE identifier = ?`, [identifier]); out.metadataSize = Number(msz?.sz || 0); } catch { out.metadataSize = 0; }
 
   res.json(out);
 });
 
 // POST /api/players/:identifier/jobs — add secondary job
-router.post('/:identifier/jobs', authMiddleware, adminOrManagement, async (req, res) => {
+router.post('/:identifier/jobs', authMiddleware, requireAction('character.job'), async (req, res) => {
   const { identifier } = req.params;
   const { job, grade = 0 } = req.body;
   if (!job) return res.status(400).json({ error: 'job required' });
@@ -167,7 +204,7 @@ router.post('/:identifier/jobs', authMiddleware, adminOrManagement, async (req, 
 });
 
 // DELETE /api/players/:identifier/jobs/:job — remove secondary job
-router.delete('/:identifier/jobs/:job', authMiddleware, adminOrManagement, async (req, res) => {
+router.delete('/:identifier/jobs/:job', authMiddleware, requireAction('character.job'), async (req, res) => {
   const { identifier, job } = req.params;
   try {
     req.auditBefore = { job };
@@ -273,7 +310,9 @@ router.get('/:identifier', authMiddleware, async (req, res) => {
 });
 
 // PUT /api/players/:identifier/accounts - edit money (admin only)
-router.put('/:identifier/accounts', authMiddleware, adminOrManagement, async (req, res) => {
+// Setting a balance mints money out of nothing. Write access to the character
+// page is not enough — this needs the capability as well.
+router.put('/:identifier/accounts', authMiddleware, requireAction('character.money'), async (req, res) => {
   const { identifier } = req.params;
   const { accounts } = req.body;
   if (!accounts) return res.status(400).json({ error: 'accounts object required' });
@@ -297,7 +336,9 @@ router.put('/:identifier/accounts', authMiddleware, adminOrManagement, async (re
 });
 
 // PUT /api/players/:identifier/group
-router.put('/:identifier/group', authMiddleware, adminOrManagement, async (req, res) => {
+// `group` decides who is staff in-game, so this is a privilege-escalation
+// route: anyone who can set it can promote themselves or an accomplice.
+router.put('/:identifier/group', authMiddleware, requireAction('character.group'), async (req, res) => {
   const { identifier } = req.params;
   const { group } = req.body;
   if (!group) return res.status(400).json({ error: 'group required' });
@@ -312,7 +353,7 @@ router.put('/:identifier/group', authMiddleware, adminOrManagement, async (req, 
 });
 
 // PUT /api/players/:identifier/job - edit job (admin only)
-router.put('/:identifier/job', authMiddleware, adminOrManagement, async (req, res) => {
+router.put('/:identifier/job', authMiddleware, requireAction('character.job'), async (req, res) => {
   const { identifier } = req.params;
   const { job, job_grade } = req.body;
   if (!job) return res.status(400).json({ error: 'job required' });
@@ -332,21 +373,43 @@ router.get('/:identifier/vehicles', authMiddleware, async (req, res) => {
   const { identifier } = req.params;
   const hash = identifier.includes(':') ? identifier.split(':').slice(1).join(':') : identifier;
   try {
+    // `obtained`, `registration`, `isBoosted` and `fav` exist on some forks but
+    // not on a stock owned_vehicles table. Naming them unconditionally made the
+    // whole query fail with ER_BAD_FIELD_ERROR, so the Vehicles tab errored on
+    // every character. Select what the schema actually has.
+    const OPTIONAL = ['obtained', 'registration', 'isBoosted', 'fav'];
+    const present = [];
+    for (const col of OPTIONAL) {
+      if (await hasColumns('owned_vehicles', [col])) present.push(col);
+    }
+    const extra = present.length ? ', ' + present.map((c) => `\`${c}\``).join(', ') : '';
+
     const [vehicles] = await db.query(
-      `SELECT owner, plate, model, stored, in_garage, job, type, parking, impound, mileage, nickname, stolen, last_accessed, obtained, registration, isBoosted, fav
+      `SELECT owner, plate, model, vehicle, stored, in_garage, job, type,
+              parking, impound, mileage, nickname, stolen, last_accessed${extra}
        FROM owned_vehicles
        WHERE owner LIKE ?
        ORDER BY plate ASC`,
       [`char%:${hash}`]
     );
+
     const parsed = vehicles.map(v => {
+      // The display model lives in the flat column on some rows and inside the
+      // `vehicle` JSON blob on others; fall back rather than showing nothing.
+      let model = v.model || null;
+      if (!model && v.vehicle) {
+        try {
+          const blob = typeof v.vehicle === 'string' ? JSON.parse(v.vehicle) : v.vehicle;
+          model = blob?.model || null;
+        } catch { /* leave null */ }
+      }
       return {
-        plate: v.plate, model: v.model || null, stored: v.stored, in_garage: v.in_garage,
+        plate: v.plate, model, stored: v.stored, in_garage: v.in_garage,
         job: v.job, type: v.type, parking: v.parking, impound: v.impound,
         mileage: v.mileage, nickname: v.nickname || null, stolen: v.stolen,
         last_accessed: v.last_accessed, character: v.owner.split(':')[0],
-        obtained: v.obtained || null, registration: v.registration || null,
-        isBoosted: v.isBoosted, fav: v.fav
+        obtained: v.obtained ?? null, registration: v.registration ?? null,
+        isBoosted: v.isBoosted ?? null, fav: v.fav ?? null,
       };
     });
     res.json(parsed);
@@ -374,12 +437,41 @@ router.get('/:identifier/identifiers', authMiddleware, async (req, res) => {
   }
 });
 
+/** Loose equality for form values: null, undefined and '' all mean "unset". */
+function sameValue(a, b) {
+  const norm = (v) => {
+    if (v === null || v === undefined) return '';
+    if (v instanceof Date) return v.toISOString().slice(0, 10);
+    return String(v).trim();
+  };
+  return norm(a) === norm(b);
+}
+
 // PUT /api/players/:identifier/character
-router.put('/:identifier/character', authMiddleware, adminOrManagement, async (req, res) => {
+//
+// One endpoint writes three separately-grantable groups of fields, so the
+// permission check is per-field rather than per-route: whichever groups the
+// request actually changes are the ones it needs rights for. Submitting a form
+// with a field untouched therefore never trips a permission the caller lacks.
+router.put('/:identifier/character', authMiddleware, requirePageWrite('players'), async (req, res) => {
   const { identifier } = req.params;
   const { firstname, lastname, dateofbirth, sex, height, phone_number, last_property } = req.body;
   try {
     const [[row]] = await db.query('SELECT firstname, lastname, dateofbirth, sex, height, phone_number, last_property FROM users WHERE identifier = ?', [identifier]);
+    if (!row) return res.status(404).json({ error: 'Character not found' });
+
+    const needed = new Set();
+    if (!sameValue(firstname, row.firstname) || !sameValue(lastname, row.lastname)) needed.add('character.rename');
+    if (!sameValue(last_property, row.last_property)) needed.add('character.address');
+    if (!sameValue(dateofbirth, row.dateofbirth) || !sameValue(sex, row.sex) ||
+        !sameValue(height, row.height) || !sameValue(phone_number, row.phone_number)) needed.add('character.details');
+
+    for (const action of needed) {
+      if (!hasAction(req.user?.role, action)) {
+        return res.status(403).json({ error: `Your role cannot change that field (${action})` });
+      }
+    }
+
     req.auditBefore = { firstname: row?.firstname, lastname: row?.lastname, dateofbirth: row?.dateofbirth, sex: row?.sex, height: row?.height, phone_number: row?.phone_number, last_property: row?.last_property };
     const newFirstname = firstname || row?.firstname;
     const newLastname = lastname || row?.lastname;
@@ -400,7 +492,7 @@ router.put('/:identifier/character', authMiddleware, adminOrManagement, async (r
 });
 
 // PATCH /api/players/:identifier/vehicles/:plate/fav — toggle favourite
-router.patch('/:identifier/vehicles/:plate/fav', authMiddleware, async (req, res) => {
+router.patch('/:identifier/vehicles/:plate/fav', authMiddleware, requireAction('character.vehicles'), async (req, res) => {
   const { plate } = req.params;
   try {
     const [[row]] = await db.query('SELECT fav FROM owned_vehicles WHERE plate = ?', [plate]);
@@ -412,7 +504,7 @@ router.patch('/:identifier/vehicles/:plate/fav', authMiddleware, async (req, res
 });
 
 // PUT /api/players/:identifier/vehicles/:plate
-router.put('/:identifier/vehicles/:plate', authMiddleware, adminOrManagement, async (req, res) => {
+router.put('/:identifier/vehicles/:plate', authMiddleware, requireAction('character.vehicles'), async (req, res) => {
   const oldPlate = req.params.plate;
   const { newPlate, type, stored, impound, nickname, newOwner } = req.body;
   const finalPlate = (newPlate || '').trim().toUpperCase() || oldPlate;
@@ -450,7 +542,7 @@ router.put('/:identifier/vehicles/:plate', authMiddleware, adminOrManagement, as
 });
 
 // PUT /api/players/:identifier/inventory/slot/:slot - edit an existing item
-router.put('/:identifier/inventory/slot/:slot', authMiddleware, adminOrManagement, async (req, res) => {
+router.put('/:identifier/inventory/slot/:slot', authMiddleware, requireAction('character.inventory'), async (req, res) => {
   const { identifier, slot } = req.params;
   const { name, count, metadata } = req.body;
   try {
@@ -474,7 +566,7 @@ router.put('/:identifier/inventory/slot/:slot', authMiddleware, adminOrManagemen
 });
 
 // DELETE /api/players/:identifier/inventory/slot/:slot - remove item by slot
-router.delete('/:identifier/inventory/slot/:slot', authMiddleware, adminOrManagement, async (req, res) => {
+router.delete('/:identifier/inventory/slot/:slot', authMiddleware, requireAction('character.inventory'), async (req, res) => {
   const { identifier, slot } = req.params;
   try {
     const [[row]] = await db.query('SELECT inventory FROM users WHERE identifier = ?', [identifier]);
@@ -494,7 +586,7 @@ router.delete('/:identifier/inventory/slot/:slot', authMiddleware, adminOrManage
 });
 
 // POST /api/players/:identifier/inventory/item - add an item
-router.post('/:identifier/inventory/item', authMiddleware, adminOrManagement, async (req, res) => {
+router.post('/:identifier/inventory/item', authMiddleware, requireAction('character.inventory'), async (req, res) => {
   const { identifier } = req.params;
   const { name, count, slot, weight, metadata } = req.body;
   if (!name || !count) return res.status(400).json({ error: 'name and count are required' });
@@ -520,7 +612,7 @@ router.post('/:identifier/inventory/item', authMiddleware, adminOrManagement, as
 });
 
 // POST /api/players/:identifier/vehicles - add a vehicle
-router.post('/:identifier/vehicles', authMiddleware, adminOrManagement, async (req, res) => {
+router.post('/:identifier/vehicles', authMiddleware, requireAction('character.vehicles'), async (req, res) => {
   const { identifier } = req.params;
   const { plate, model, type, stored } = req.body;
   if (!plate || !model) return res.status(400).json({ error: 'plate and model are required' });
@@ -540,7 +632,7 @@ router.post('/:identifier/vehicles', authMiddleware, adminOrManagement, async (r
 });
 
 // DELETE /api/players/:identifier/vehicles/:plate - remove a vehicle
-router.delete('/:identifier/vehicles/:plate', authMiddleware, adminOrManagement, async (req, res) => {
+router.delete('/:identifier/vehicles/:plate', authMiddleware, requireAction('character.vehicles'), async (req, res) => {
   const { plate } = req.params;
   try {
     const [[row]] = await db.query('SELECT plate, vehicle FROM owned_vehicles WHERE plate = ?', [plate]);
@@ -556,7 +648,7 @@ router.delete('/:identifier/vehicles/:plate', authMiddleware, adminOrManagement,
 });
 
 // PUT /api/players/:identifier/disable - toggle disabled
-router.put('/:identifier/disable', authMiddleware, adminOrManagement, async (req, res) => {
+router.put('/:identifier/disable', authMiddleware, requireAction('character.disable'), async (req, res) => {
   const { identifier } = req.params;
   try {
     const [[row]] = await db.query('SELECT disabled FROM users WHERE identifier = ?', [identifier]);
@@ -571,7 +663,7 @@ router.put('/:identifier/disable', authMiddleware, adminOrManagement, async (req
 });
 
 // PUT /api/players/:identifier/address - update MDT address
-router.put('/:identifier/address', authMiddleware, adminOrManagement, async (req, res) => {
+router.put('/:identifier/address', authMiddleware, requireAction('character.address'), async (req, res) => {
   const { identifier } = req.params;
   const { address } = req.body;
   try {
@@ -594,7 +686,8 @@ router.put('/:identifier/address', authMiddleware, adminOrManagement, async (req
 });
 
 // DELETE /api/players/:identifier - delete character
-router.delete('/:identifier', authMiddleware, adminOrManagement, async (req, res) => {
+// Irreversible: destroys the character and everything hanging off it.
+router.delete('/:identifier', authMiddleware, requireAction('character.delete'), async (req, res) => {
   const { identifier } = req.params;
   try {
     const [[row]] = await db.query('SELECT firstname, lastname FROM users WHERE identifier = ?', [identifier]);
@@ -754,7 +847,7 @@ router.get('/:identifier/transactions', authMiddleware, async (req, res) => {
 });
 
 // POST /api/players/:identifier/transactions - create invoice
-router.post('/:identifier/transactions', authMiddleware, async (req, res) => {
+router.post('/:identifier/transactions', authMiddleware, requireAction('character.transactions'), async (req, res) => {
   const { identifier } = req.params;
   const { sender_label, recipient_label, summary, amount, status = 'pending' } = req.body;
   try {
@@ -768,7 +861,7 @@ router.post('/:identifier/transactions', authMiddleware, async (req, res) => {
 });
 
 // PUT /api/players/:identifier/transactions/:id - update invoice
-router.put('/:identifier/transactions/:id', authMiddleware, async (req, res) => {
+router.put('/:identifier/transactions/:id', authMiddleware, requireAction('character.transactions'), async (req, res) => {
   const { id } = req.params;
   const { sender_label, recipient_label, summary, amount, status } = req.body;
   try {
@@ -781,7 +874,7 @@ router.put('/:identifier/transactions/:id', authMiddleware, async (req, res) => 
 });
 
 // DELETE /api/players/:identifier/transactions/:id - delete invoice
-router.delete('/:identifier/transactions/:id', authMiddleware, async (req, res) => {
+router.delete('/:identifier/transactions/:id', authMiddleware, requireAction('character.transactions'), async (req, res) => {
   const { id } = req.params;
   try {
     await db.query(`DELETE FROM vivum_invoices WHERE id=?`, [id]);
@@ -843,7 +936,7 @@ router.get('/:identifier/phones', authMiddleware, async (req, res) => {
 });
 
 // PUT /api/players/:identifier/phones/:phoneId
-router.put('/:identifier/phones/:phoneId', authMiddleware, adminOrManagement, async (req, res) => {
+router.put('/:identifier/phones/:phoneId', authMiddleware, requireAction('phone.edit'), async (req, res) => {
   const { phone_number, name } = req.body;
   try {
     await db.query('UPDATE phone_phones SET phone_number = ?, name = ? WHERE id = ?',
@@ -853,7 +946,7 @@ router.put('/:identifier/phones/:phoneId', authMiddleware, adminOrManagement, as
 });
 
 // DELETE /api/players/:identifier/phones/:phoneId
-router.delete('/:identifier/phones/:phoneId', authMiddleware, adminOrManagement, async (req, res) => {
+router.delete('/:identifier/phones/:phoneId', authMiddleware, requireAction('phone.delete'), async (req, res) => {
   try {
     await db.query('DELETE FROM phone_phones WHERE id = ?', [req.params.phoneId]);
     res.json({ success: true });

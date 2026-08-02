@@ -1,8 +1,12 @@
 const express = require('express');
 const db = require('../db');
-const { authMiddleware, managementOnly } = require('../middleware');
+const { authMiddleware, requirePage } = require('../middleware');
 
 const router = express.Router();
+// Gated by the configurable `logs` page rather than a hardcoded role list, so
+// the nav entry and the API agree. Today only management + owner hold `logs`,
+// so this grants nobody new access — it just makes it editable in-panel.
+const logsOnly = requirePage('logs');
 
 // Ensure table exists
 db.query(`
@@ -26,7 +30,7 @@ const TYPE_CONDITIONS = {
 };
 
 // GET /api/logs?page=1&limit=50&search=&type=
-router.get('/', authMiddleware, managementOnly, async (req, res) => {
+router.get('/', authMiddleware, logsOnly, async (req, res) => {
   const { page = 1, limit = 50, search = '', type = '' } = req.query;
   const offset = (parseInt(page) - 1) * parseInt(limit);
   const like = `%${search}%`;

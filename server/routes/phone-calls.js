@@ -1,7 +1,12 @@
 const express = require('express');
 const db = require('../db');
-const { authMiddleware } = require('../middleware');
+const { authMiddleware, requirePage } = require('../middleware');
 const router = express.Router();
+// Every route in this router requires read access to the `phones` page.
+// Applied at the router level so a new endpoint cannot be added without a
+// gate; individual routes layer their own write/role checks on top.
+router.use(authMiddleware, requirePage('phones'));
+
 
 function nameSubquery(phoneCol) {
   return `

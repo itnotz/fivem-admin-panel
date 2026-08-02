@@ -1,8 +1,13 @@
 const express = require('express');
 const db = require('../db');
-const { authMiddleware, adminOrManagement } = require('../middleware');
+const { authMiddleware, requirePage, requirePageWrite, requireAction } = require('../middleware');
 
 const router = express.Router();
+// Every route in this router requires read access to the `vehicle-catalog` page.
+// Applied at the router level so a new endpoint cannot be added without a
+// gate; individual routes layer their own write/role checks on top.
+router.use(authMiddleware, requirePage('vehicle-catalog'));
+
 
 // GET /api/vehicle-catalog?search=&category=&page=1&limit=50
 router.get('/', authMiddleware, async (req, res) => {
@@ -33,7 +38,7 @@ router.get('/', authMiddleware, async (req, res) => {
 });
 
 // POST /api/vehicle-catalog
-router.post('/', authMiddleware, adminOrManagement, async (req, res) => {
+router.post('/', authMiddleware, requireAction('catalog.modelEdit'), async (req, res) => {
   const { name, model, price, category } = req.body;
   if (!name || !model) return res.status(400).json({ error: 'name and model are required' });
   try {
@@ -48,7 +53,7 @@ router.post('/', authMiddleware, adminOrManagement, async (req, res) => {
 });
 
 // PUT /api/vehicle-catalog/:model
-router.put('/:model', authMiddleware, adminOrManagement, async (req, res) => {
+router.put('/:model', authMiddleware, requireAction('catalog.modelEdit'), async (req, res) => {
   const oldModel = req.params.model;
   const { name, price, category, model: newModel } = req.body;
   try {
@@ -63,7 +68,7 @@ router.put('/:model', authMiddleware, adminOrManagement, async (req, res) => {
 });
 
 // DELETE /api/vehicle-catalog/:model
-router.delete('/:model', authMiddleware, adminOrManagement, async (req, res) => {
+router.delete('/:model', authMiddleware, requireAction('catalog.modelDelete'), async (req, res) => {
   try {
     await db.query('DELETE FROM vehicles WHERE model=?', [req.params.model]);
     res.json({ success: true });

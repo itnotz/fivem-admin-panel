@@ -3,6 +3,7 @@ import {
   Smartphone, Phone, MessageSquare, Lock, Bird, Camera, Package,
   Briefcase, Wallet, Home, CreditCard, ScanSearch, FileText, Database,
   SquareTerminal, Settings, ShieldCheck, Bell, ScrollText, Search, Gavel,
+  ScanFace, ClipboardList,
 } from 'lucide-react'
 
 /**
@@ -30,13 +31,9 @@ export const DESTINATIONS = [
 
   // ── Players & Entities ──
   { key: 'players', path: '/players', label: 'Characters', desc: 'All registered characters', icon: Users, page: 'players', section: 'Players & Entities', dock: true, built: true, keywords: 'players users people' },
-  { key: 'player-outfits', path: '/players/outfits', label: 'Player Outfits', desc: 'Saved outfits', icon: Shirt, page: 'players', parent: 'players', built: true, keywords: 'clothing wardrobe' },
-  // Activity Log groups under the Operations section (sidebar/⌘K), but is placed
-  // here so it sits right after Characters in the dock (dock order = array order).
-  { key: 'activity', path: '/activity', label: 'Activity Log', desc: 'Search all player activity', icon: Search, page: 'logs', section: 'Operations', dock: true, built: true, keywords: 'logs events search history connections items vehicles kills deaths revives bills garage' },
-  // Sanctions also lives in the Operations section but is placed here so it sits
-  // beside Activity Log in the dock (dock order = array order).
-  { key: 'sanctions', path: '/sanctions', label: 'Sanctions', desc: 'Bans, warnings & discipline', icon: Gavel, page: 'flagged', section: 'Operations', dock: true, built: true, keywords: 'bans warnings kicks mutes punishments discipline moderation duration issued' },
+  // Own permission key rather than inheriting `players`: read access to the
+  // character roster should not automatically hand over saved outfits.
+  { key: 'player-outfits', path: '/players/outfits', label: 'Player Outfits', desc: 'Saved outfits', icon: Shirt, page: 'player-outfits', parent: 'players', built: true, keywords: 'clothing wardrobe' },
   { key: 'flagged', path: '/flagged', label: 'Flagged Players', desc: 'Requires attention', icon: Flag, page: 'flagged', section: 'Players & Entities', dock: false, built: true, keywords: 'bans softban warnings' },
   { key: 'vehicles', path: '/vehicles', label: 'Owned Vehicles', desc: 'Vehicle registry', icon: Car, page: 'vehicles', section: 'Players & Entities', dock: true, built: true, keywords: 'cars plates garage' },
   { key: 'vehicle-catalog', path: '/vehicle-catalog', label: 'Vehicle Catalog', desc: 'Browse all models', icon: BookOpen, page: 'vehicle-catalog', section: 'Players & Entities', dock: false, built: true, keywords: 'models shop dealership' },
@@ -56,6 +53,10 @@ export const DESTINATIONS = [
   { key: 'housing', path: '/housing', label: 'Housing', desc: 'Property records', icon: Home, page: 'housing', section: 'World & Economy', dock: false, built: true, keywords: 'houses property real estate' },
   { key: 'billing', path: '/billing', label: 'Billing', desc: 'Finance & invoices', icon: CreditCard, page: 'billing', section: 'World & Economy', dock: false, built: true, keywords: 'invoices payments money' },
   { key: 'content-audit', path: '/content-audit', label: 'Content Audit', desc: 'Integrity overview', icon: ScanSearch, page: 'content-audit', section: 'World & Economy', dock: false, built: true, keywords: 'search scan integrity' },
+
+  // ── Reporting ──
+  { key: 'dossier', path: '/dossier', label: 'Player Dossier', desc: 'Full investigation report', icon: ScanFace, page: 'dossier', section: 'Reporting', dock: true, built: true, keywords: 'investigation report alt account linked shared ip evasion licence history background check' },
+  { key: 'staff-report', path: '/staff-report', label: 'Staff Report', desc: 'Team accountability', icon: ClipboardList, page: 'staff-report', section: 'Reporting', dock: false, built: true, keywords: 'staff performance accountability activity sanctions response time leaderboard inactive export csv' },
 
   // ── Operations ──
   { key: 'reports', path: '/reports', label: 'Reports', desc: 'Player reports', icon: FileText, page: 'reports', section: 'Operations', dock: false, built: true, keywords: 'tickets support' },
@@ -79,8 +80,9 @@ export const REDIRECTS = {
 
 /** Order used to pick a role's first allowed landing page. Ports main.js. */
 export const ALL_PAGES_ORDER = [
-  'players', 'flagged', 'vehicles', 'vehicle-catalog', 'phones', 'inventory',
-  'jobs', 'housing', 'billing', 'content-audit', 'reports', 'access-control',
+  'players', 'flagged', 'vehicles', 'vehicle-catalog', 'phones',
+  'inventory', 'jobs', 'housing', 'billing', 'content-audit', 'reports',
+  'dossier', 'sits', 'staff-report', 'access-control',
   'notifications', 'logs', 'sql-browser', 'query-runner',
 ]
 
@@ -89,7 +91,7 @@ export const PAGE_PATHS = Object.fromEntries(
   DESTINATIONS.filter((d) => d.page && d.section).map((d) => [d.page, d.path])
 )
 
-const SECTION_ORDER = ['Overview', 'Players & Entities', 'World & Economy', 'Operations', 'Administration']
+const SECTION_ORDER = ['Overview', 'Players & Entities', 'World & Economy', 'Reporting', 'Operations', 'Administration']
 
 /** Top-level entries (those with a section), grouped + ordered. */
 export function sectionedNav() {
@@ -125,6 +127,7 @@ export function pageNameForPath(path) {
   const exact = DESTINATIONS.find((d) => d.path === path)
   if (exact) return exact.label
   if (/^\/players\/[^/]+$/.test(path)) return 'Player Profile'
+  if (/^\/dossier\/[^/]+$/.test(path)) return 'Player Dossier'
   return 'Dashboard'
 }
 

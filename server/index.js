@@ -5,6 +5,7 @@ const helmet = require('helmet');
 const path = require('path');
 
 const { auditLog } = require('./middleware');
+const { ensureTables } = require('./lib/migrations');
 
 // â”€â”€ Fail fast on an unsafe configuration rather than at request time â”€â”€
 const WEAK_SECRETS = ['asjdhaksjdh123kjhasd987kjh', 'changeme', 'secret', 'CHANGE_ME_TO_A_LONG_RANDOM_STRING'];
@@ -34,6 +35,8 @@ app.use(helmet({
       defaultSrc: ["'self'"],
       scriptSrc: ["'self'"],
       styleSrc: ["'self'", "'unsafe-inline'"],
+      // Stays 'self' only: country flags are vendored in client/public/flags
+      // rather than fetched from a CDN, so no third-party image host is needed.
       imgSrc: ["'self'", 'data:', 'blob:'],
       fontSrc: ["'self'", 'data:'],
       connectSrc: ["'self'"],
@@ -57,6 +60,8 @@ app.use(express.json());
 app.use(auditLog);
 
 app.use('/api/dashboard', require('./routes/dashboard'));
+// Role-aware staffing view; shares the /api/dashboard prefix but owns /staff.
+app.use('/api/dashboard', require('./routes/staff-dashboard'));
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/players', require('./routes/players'));
 app.use('/api/jobs', require('./routes/jobs'));
@@ -83,19 +88,36 @@ app.use('/api/phone-calls',         require('./routes/phone-calls'));
 app.use('/api/gold-dealership',     require('./routes/gold-dealership'));
 app.use('/api/platinum-dealership', require('./routes/platinum-dealership'));
 app.use('/api/query-runner',        require('./routes/query-runner'));
-app.use('/api/sanctions',          require('./routes/sanctions'));
 app.use('/api/access-control',     require('./routes/access-control'));
 app.use('/api/reports',            require('./routes/reports'));
+
+// ── Reporting surfaces ──
+app.use('/api/staff-report',       require('./routes/staff-report'));
+app.use('/api/dossier',            require('./routes/dossier'));
+app.use('/api/sits',               require('./routes/sits'));
+app.use('/api/kpis',               require('./routes/kpis'));
 
 // Serve React frontend (built to client/dist by Vite)
 const clientBuild = path.join(__dirname, '../client/dist');
 if (require('fs').existsSync(clientBuild)) {
   app.use(express.static(clientBuild));
+
+  // The SPA fallback below answers anything static didn't match, which would
+  // hand back index.html for a missing asset — a 200 full of HTML where an
+  // image or script was expected. Fail those honestly so the client's own
+  // error handling can run.
+  app.get(/\.(svg|png|jpe?g|gif|webp|ico|css|js|map|woff2?)$/i, (req, res) => {
+    res.status(404).json({ error: 'Not found' });
+  });
+
   app.get('*', (req, res) => {
     res.sendFile(path.join(clientBuild, 'index.html'));
   });
 }
 
+// Panel-owned tables (staff_sits, staff_kpis). Non-fatal if it fails.
+ensureTables();
+
 app.listen(PORT, () => {
-  console.log(`🚀 FiveM Admin Panel running on http://localhost:${PORT}`);
+  console.log(`🚀 ARGUS staff panel running on http://localhost:${PORT}`);
 });

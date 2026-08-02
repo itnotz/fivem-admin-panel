@@ -4,8 +4,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   Copy, Ban, Trash2, Pencil, Check, X, Plus, Star, ChevronDown, MoreHorizontal,
   ExternalLink, Globe,
-  User, Package, Car, Home, Flag, Receipt, ScrollText, Fingerprint, History, Gavel,
-  Wallet, Clock, Users, Activity, Landmark, Banknote, FileText,
+  User, Package, Car, Home, Flag, Receipt, ScrollText, Fingerprint, History,
+  Wallet, Clock, Users, Activity, Landmark, Banknote, FileText, ShieldCheck,
 } from 'lucide-react'
 import api, { errMsg } from '../lib/api.js'
 import { usePermissions } from '../hooks/usePermissions.js'
@@ -40,7 +40,14 @@ export default function PlayerProfile() {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const toast = useToast()
-  const { canEdit, canDelete } = usePermissions()
+  // Each control asks for the specific action it performs, so a role can be
+  // allowed to fix a job without also being able to adjust balances.
+  const { can } = usePermissions()
+  // "Edit Player" opens the form; the individual fields gate themselves, so it
+  // only needs *some* editable field to be worth showing.
+  const canEdit = can('character.rename') || can('character.details') ||
+    can('character.job') || can('character.address') || can('character.group')
+  const canDelete = can('character.delete')
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') || 'overview'
   const setTab = (t) => setParams({ tab: t }, { replace: true })
@@ -86,7 +93,6 @@ export default function PlayerProfile() {
     { key: 'vehicles', label: 'Vehicles', icon: Car, count: sm.vehicleCount },
     { key: 'properties', label: 'Properties', icon: Home, count: sm.propertyCount },
     { key: 'financials', label: 'Financials', icon: Receipt },
-    { key: 'history', label: 'History', icon: History, count: flags.length || undefined },
     { key: 'connections', label: 'Connections', icon: Fingerprint },
     { key: 'auditlog', label: 'Audit Log', icon: ScrollText },
   ]
@@ -116,7 +122,13 @@ export default function PlayerProfile() {
         className="relative overflow-hidden rounded-3xl border border-line mb-5"
         style={{ background: 'linear-gradient(135deg, color-mix(in srgb, var(--accent) 10%, var(--canvas-2)) 0%, var(--canvas-2) 62%)' }}
       >
-        <img src="/bluebird-logo.png" aria-hidden alt="" className="pointer-events-none absolute -right-5 -bottom-10 size-48 object-contain opacity-[0.06]" />
+        {/* Decorative watermark — drawn from the accent token so it follows the
+            runtime accent instead of shipping a per-server logo asset. */}
+        <ShieldCheck
+          aria-hidden
+          className="pointer-events-none absolute -right-6 -bottom-12 size-48 opacity-[0.06] text-accent"
+          strokeWidth={1.4}
+        />
         <div className="relative z-10 p-5 sm:p-6 flex flex-wrap items-start gap-x-8 gap-y-5">
           {/* Identity */}
           <div className="flex items-start gap-4 min-w-[260px] flex-1">
@@ -159,7 +171,7 @@ export default function PlayerProfile() {
               <Button variant="secondary" className="w-full justify-center"><MoreHorizontal className="size-4" /> More Actions <ChevronDown className="size-3.5 opacity-70" /></Button>
             }>
               <DropdownItem icon={Copy} onSelect={() => copy(id)}>Copy Identifier</DropdownItem>
-              {canEdit && <DropdownItem icon={Ban} onSelect={() => disableMut.mutate()}>{p.disabled ? 'Enable Character' : 'Disable Character'}</DropdownItem>}
+              {can('character.disable') && <DropdownItem icon={Ban} onSelect={() => disableMut.mutate()}>{p.disabled ? 'Enable Character' : 'Disable Character'}</DropdownItem>}
               {canDelete && <><DropdownSeparator /><DropdownItem icon={Trash2} danger onSelect={() => setDelOpen(true)}>Delete Character</DropdownItem></>}
             </Dropdown>
           </div>
@@ -171,12 +183,11 @@ export default function PlayerProfile() {
         <SearchInput value={tabSearch} onChange={(e) => setTabSearch(e.target.value)} placeholder={`Search ${tabs.find((t) => t.key === tab)?.label || 'tab'}…`} wrapClass="mb-4 max-w-[360px]" />
       )}
 
-      {tab === 'overview' && <OverviewTab p={p} accounts={accounts} netWorth={netWorth} sm={sm} id={id} canEdit={canEdit} onSaved={invalidate} editMode={editMode} setEditMode={setEditMode} vehiclesQ={vehicles} housesQ={houses} flags={flags} setTab={setTab} />}
-      {tab === 'inventory' && <InventoryTab p={p} canEdit={canEdit} id={id} onSaved={invalidate} search={tabSearch} />}
-      {tab === 'vehicles' && <VehiclesTab q={fq(vehicles)} canEdit={canEdit} canDelete={canDelete} id={id} onSaved={() => qc.invalidateQueries({ queryKey: ['player', id, 'vehicles'] })} />}
+      {tab === 'overview' && <OverviewTab p={p} accounts={accounts} netWorth={netWorth} sm={sm} id={id} canEdit={canEdit} canEditMoney={can('character.money')} onSaved={invalidate} editMode={editMode} setEditMode={setEditMode} vehiclesQ={vehicles} housesQ={houses} flags={flags} setTab={setTab} />}
+      {tab === 'inventory' && <InventoryTab p={p} canEdit={can('character.inventory')} id={id} onSaved={invalidate} search={tabSearch} />}
+      {tab === 'vehicles' && <VehiclesTab q={fq(vehicles)} canEdit={can('character.vehicles')} canDelete={can('character.vehicles')} id={id} onSaved={() => qc.invalidateQueries({ queryKey: ['player', id, 'vehicles'] })} />}
       {tab === 'properties' && <PropertiesTab q={fq(houses)} />}
-      {tab === 'financials' && <TransactionsTab q={fq(txns)} canEdit={canEdit} id={id} onSaved={() => qc.invalidateQueries({ queryKey: ['player', id, 'transactions'] })} />}
-      {tab === 'history' && <FlagsTab flags={matchRows(flags, tabSearch)} canDelete={canDelete} onSaved={invalidate} />}
+      {tab === 'financials' && <TransactionsTab q={fq(txns)} canEdit={can('character.transactions')} id={id} onSaved={() => qc.invalidateQueries({ queryKey: ['player', id, 'transactions'] })} />}
       {tab === 'connections' && <ConnectionsTab q={fq(idents)} copy={copy} playerIds={sm.playerIdentifiers} />}
       {tab === 'auditlog' && <AuditTab q={fq(audit)} />}
 
@@ -245,7 +256,10 @@ function FinanceDonut({ accounts, netWorth }) {
 }
 
 /* ── Overview ── */
-function OverviewTab({ p, accounts, netWorth, sm, id, canEdit, onSaved, editMode, setEditMode, vehiclesQ, housesQ, flags, setTab }) {
+function OverviewTab({ p, accounts, netWorth, sm, id, canEdit, canEditMoney, onSaved, editMode, setEditMode, vehiclesQ, housesQ, flags, setTab }) {
+  // Flags now live on the Flagged Players page rather than a tab here.
+  const navigate = useNavigate()
+  const { can } = usePermissions()
   const toast = useToast()
   const [charForm, setCharForm] = useState({})
   const [moneyForm, setMoneyForm] = useState({})
@@ -279,20 +293,23 @@ function OverviewTab({ p, accounts, netWorth, sm, id, canEdit, onSaved, editMode
 
   const age = (() => { const d = p.dateofbirth ? new Date(p.dateofbirth) : null; return d && !Number.isNaN(d.getTime()) ? Math.floor((Date.now() - d.getTime()) / 31557600000) : null })()
 
+  // `action` names the permission each field needs. A field the role cannot
+  // change renders read-only even in edit mode, so the form matches what the
+  // API will actually accept rather than failing on save.
   const charFields = [
-    { k: 'firstname', label: 'First Name', edit: true },
-    { k: 'job', label: 'Job', edit: true, display: () => titleCase(p.job || 'unemployed') },
-    { k: 'lastname', label: 'Last Name', edit: true },
-    { k: 'group', label: 'Group', edit: true, display: () => titleCase(p.group || p.group_name || 'user') },
-    { k: 'dateofbirth', label: age != null ? `Date of Birth · ${age}y` : 'Date of Birth', edit: true },
-    { k: 'last_property', label: 'Last Property', edit: true },
-    { k: 'sex', label: 'Gender', edit: true, display: (v) => titleCase(v || '') || '—' },
-    { k: 'job_grade', label: 'Grade', edit: true, type: 'number', display: () => p.job_grade ?? 0 },
+    { k: 'firstname', label: 'First Name', edit: true, action: 'character.rename' },
+    { k: 'job', label: 'Job', edit: true, action: 'character.job', display: () => titleCase(p.job || 'unemployed') },
+    { k: 'lastname', label: 'Last Name', edit: true, action: 'character.rename' },
+    { k: 'group', label: 'Group', edit: true, action: 'character.group', display: () => titleCase(p.group || p.group_name || 'user') },
+    { k: 'dateofbirth', label: age != null ? `Date of Birth · ${age}y` : 'Date of Birth', edit: true, action: 'character.details' },
+    { k: 'last_property', label: 'Last Property', edit: true, action: 'character.address' },
+    { k: 'sex', label: 'Gender', edit: true, action: 'character.details', display: (v) => titleCase(v || '') || '—' },
+    { k: 'job_grade', label: 'Grade', edit: true, type: 'number', action: 'character.job', display: () => p.job_grade ?? 0 },
     { k: 'nationality', label: 'Nationality' },
-    { k: 'height', label: 'Height', edit: true },
-    { k: 'phone_number', label: 'Phone', edit: true },
+    { k: 'height', label: 'Height', edit: true, action: 'character.details' },
+    { k: 'phone_number', label: 'Phone', edit: true, action: 'character.details' },
     { k: '__created', label: 'Created', display: () => (sm.first_seen ? dateOnly(sm.first_seen) : '—') },
-  ]
+  ].map((f) => ({ ...f, edit: f.edit && (!f.action || can(f.action)) }))
 
   const ipInfoQ = useQuery({
     queryKey: ['player', id, 'ipinfo', sm.currentIp],
@@ -366,7 +383,7 @@ function OverviewTab({ p, accounts, netWorth, sm, id, canEdit, onSaved, editMode
       {/* Column 2 — financials + vehicles */}
       <div className="flex flex-col gap-5">
         <Card className="p-0">
-          <CardHeader icon={Wallet} title="Financial Overview" subtitle="Account composition" aside={canEdit && (editMode
+          <CardHeader icon={Wallet} title="Financial Overview" subtitle="Account composition" aside={canEditMoney && (editMode
             ? <div className="flex gap-1.5"><IconButton size="sm" disabled={saveAll.isPending} onClick={() => saveAll.mutate()} aria-label="Save"><Check className="size-4 text-success" /></IconButton><IconButton size="sm" onClick={() => setEditMode(false)} aria-label="Cancel"><X className="size-4" /></IconButton></div>
             : <IconButton size="sm" onClick={() => setEditMode(true)} aria-label="Edit"><Pencil className="size-4" /></IconButton>)} />
           <CardBody>
@@ -447,7 +464,9 @@ function OverviewTab({ p, accounts, netWorth, sm, id, canEdit, onSaved, editMode
         <Card className="p-0">
           <CardHeader icon={Fingerprint} title="Account & Connections" />
           <CardBody className="flex flex-col gap-2.5">
-            <Row label="Citizen ID" value={p.citizenid || '—'} />
+            {/* ESX has no `citizenid` column; the closest stable identity on
+                this schema is the SSN, falling back to the numeric row id. */}
+            <Row label="Citizen ID" value={p.citizenid || p.ssn || (p.id != null ? `#${p.id}` : '—')} />
             <Row label="Account Created" value={sm.first_seen ? dateTime(sm.first_seen) : '—'} />
             <div className="flex items-center justify-between gap-2">
               <span className="text-[13px] text-ink-2">Linked Characters</span>
@@ -469,7 +488,18 @@ function OverviewTab({ p, accounts, netWorth, sm, id, canEdit, onSaved, editMode
                 ? <span className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-3"><Globe className="size-3.5" /> Local network</span>
                 : ipInfoQ.data?.countryCode
                   ? <span className="inline-flex items-center gap-2 text-[12.5px] font-medium text-ink">
-                      <img src={`https://flagcdn.com/24x18/${ipInfoQ.data.countryCode.toLowerCase()}.png`} srcSet={`https://flagcdn.com/48x36/${ipInfoQ.data.countryCode.toLowerCase()}.png 2x`} width="20" height="15" alt={ipInfoQ.data.country || ipInfoQ.data.countryCode} className="rounded-[2px] ring-1 ring-line shrink-0" />
+                      {/* Flags are vendored in public/flags rather than pulled
+                          from a CDN, so the CSP stays img-src 'self' and this
+                          still renders on networks that block CDN domains.
+                          onError hides the image for any code we have no SVG
+                          for, leaving the country name on its own. */}
+                      <img
+                        src={`/flags/${ipInfoQ.data.countryCode.toLowerCase()}.svg`}
+                        width="20" height="15"
+                        alt=""
+                        onError={(e) => { e.currentTarget.style.display = 'none' }}
+                        className="rounded-[2px] ring-1 ring-line shrink-0 object-cover"
+                      />
                       {ipInfoQ.data.country || ipInfoQ.data.countryCode}
                     </span>
                   : <span className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-3"><Globe className="size-3.5" /> {ipInfoQ.isLoading ? 'Locating…' : '—'}</span>}
@@ -478,7 +508,7 @@ function OverviewTab({ p, accounts, netWorth, sm, id, canEdit, onSaved, editMode
         </Card>
 
         <Card className="p-0">
-          <CardHeader icon={FileText} title="Notes & Admin Flags" aside={<button onClick={() => setTab('history')} className="text-[12px] font-medium text-accent hover:underline">View All</button>} />
+          <CardHeader icon={FileText} title="Notes & Admin Flags" aside={<button onClick={() => navigate('/flagged')} className="text-[12px] font-medium text-accent hover:underline">View All</button>} />
           <CardBody className="p-0">
             {!flags.length ? <div className="px-5 py-6 text-center text-[13px] text-ink-3">No notes or flags on record.</div>
               : flags.slice(0, 3).map((f, i) => (
@@ -491,7 +521,7 @@ function OverviewTab({ p, accounts, netWorth, sm, id, canEdit, onSaved, editMode
                 </div>
               ))}
             <div className="px-5 py-3 border-t border-line">
-              <Button variant="secondary" size="sm" className="w-full justify-center" onClick={() => toast.success('Notes aren’t wired to a backend yet — manage flags from the History tab.')}>
+              <Button variant="secondary" size="sm" className="w-full justify-center" onClick={() => toast.success('Notes aren’t wired to a backend yet — manage flags on the Flagged Players page.')}>
                 <Plus className="size-4" /> Add Note
               </Button>
             </div>
@@ -568,29 +598,6 @@ function PropertiesTab({ q }) {
     <Card className="p-0 overflow-hidden">
       <CardHeader icon={Home} title="Properties" subtitle="Owned housing & assets" />
       <DataTable columns={houseCols} rows={q.data || []} loading={q.isLoading} error={q.isError} onRetry={q.refetch} rowKey={(r, i) => r.houseId ?? i} emptyIcon={Home} emptyTitle="No properties" />
-    </Card>
-  )
-}
-
-/* ── Flags / History ── */
-function FlagsTab({ flags, canDelete, onSaved }) {
-  const toast = useToast()
-  const [delT, setDelT] = useState(null)
-  const delMut = useMutation({ mutationFn: (fid) => api.delete(`/flagged/${fid}`), onSuccess: () => { onSaved(); toast.success('Flag removed'); setDelT(null) }, onError: (e) => toast.error(errMsg(e)) })
-  const STATUS = { 1: ['Flagged', 'danger'], 2: ['Soft Ban', 'warning'], 0: ['Disabled', 'neutral'] }
-  const cols = [
-    { key: 'status', header: 'Status', width: 100, render: (f) => { const s = STATUS[f.flagged] || STATUS[0]; return <Badge tone={s[1]}>{s[0]}</Badge> } },
-    { key: 'reason', header: 'Reason', render: (f) => <span className="text-ink">{f.reason}</span> },
-    { key: 'admin', header: 'Admin Only', width: 100, render: (f) => f.admin_only ? <Badge tone="neutral">Yes</Badge> : <span className="text-ink-3">—</span> },
-    { key: 'by', header: 'Added By', width: 150, cellClass: 'text-ink-2 text-[12px]', render: (f) => f.added_by_name || '—' },
-    { key: 'date', header: 'Date', width: 160, cellClass: 'text-ink-3 text-[12px]', render: (f) => dateTime(f.timestamp) },
-    (canDelete) && { key: 'a', header: '', width: 56, align: 'right', render: (f) => <RowActions><IconButton size="sm" variant="ghost" className="hover:text-danger hover:bg-danger-soft" onClick={() => setDelT(f)} aria-label="Remove"><Trash2 className="size-4" /></IconButton></RowActions> },
-  ].filter(Boolean)
-  return (
-    <Card className="p-0 overflow-hidden">
-      <CardHeader icon={Gavel} title="History" subtitle="Flags & soft-bans on this character" />
-      <DataTable columns={cols} rows={flags} rowKey={(f, i) => f.id ?? i} emptyIcon={Gavel} emptyTitle="Clean record" emptyMessage="No flags on record." />
-      <ConfirmDialog open={!!delT} onOpenChange={(v) => !v && setDelT(null)} title="Remove Flag" message="Remove this flag?" confirmLabel="Remove" busy={delMut.isPending} onConfirm={() => delMut.mutate(delT.id)} />
     </Card>
   )
 }

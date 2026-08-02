@@ -1,0 +1,13 @@
+{
+  "_comment": "KPI metric definitions. `direction` says whether beating the target means a bigger number (higher) or a smaller one (lower) — without it, a 22-minute average response against a 15-minute target would score as a pass. Metrics not listed here default to higher-is-better. Metric names are matched case-insensitively against what management enters. Edit this file to add your own; no restart required.",
+  "metrics": {
+    "sits handled": { "direction": "higher", "unit": "sits", "description": "Sits taken over the month" },
+    "reports closed": { "direction": "higher", "unit": "reports", "description": "Reports closed by this staff member" },
+    "avg response time": { "direction": "lower", "unit": "minutes", "description": "Average time from report opened to closed" },
+    "avg sit length": { "direction": "lower", "unit": "minutes", "description": "Average duration of a sit" },
+    "activity days": { "direction": "higher", "unit": "days", "description": "Days with recorded panel activity" },
+    "panel actions": { "direction": "higher", "unit": "actions", "description": "Audited actions taken in the panel" },
+    "complaints": { "direction": "lower", "unit": "complaints", "description": "Complaints raised against this staff member" },
+    "escalations": { "direction": "lower", "unit": "escalations", "description": "Sits that had to be escalated" }
+  }
+}

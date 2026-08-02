@@ -22,7 +22,10 @@ const reasonSub = (r) => { const p = (r || '').split('|'); return p.length > 1 ?
 export default function Flagged() {
   const qc = useQueryClient()
   const toast = useToast()
-  const { canEdit, canDelete } = usePermissions()
+  // Write access to the watchlist is per-page: a role can be read-only on
+  // characters while still managing flags, which global canEdit cannot express.
+  const { canWritePage, canDelete } = usePermissions()
+  const canEdit = canWritePage('flagged')
 
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('all')

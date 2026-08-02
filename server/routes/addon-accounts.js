@@ -1,8 +1,13 @@
 const express = require('express');
 const db = require('../db');
-const { authMiddleware, adminOrManagement } = require('../middleware');
+const { authMiddleware, requirePage, requireAction } = require('../middleware');
 
 const router = express.Router();
+// Every route in this router requires read access to the `jobs` page.
+// Applied at the router level so a new endpoint cannot be added without a
+// gate; individual routes layer their own write/role checks on top.
+router.use(authMiddleware, requirePage('jobs'));
+
 
 router.get('/', authMiddleware, async (req, res) => {
   const search = req.query.search?.trim() || '';
@@ -36,7 +41,7 @@ router.get('/', authMiddleware, async (req, res) => {
   }
 });
 
-router.put('/:id', authMiddleware, adminOrManagement, async (req, res) => {
+router.put('/:id', authMiddleware, requireAction('society.balance'), async (req, res) => {
   const id           = parseInt(req.params.id);
   const { account_name, money, owner } = req.body;
   if (isNaN(id)) return res.status(400).json({ error: 'Invalid id' });

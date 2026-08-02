@@ -16,7 +16,10 @@ export default function AddonAccounts() {
   const qc = useQueryClient()
   const toast = useToast()
   const navigate = useNavigate()
-  const { canEdit } = usePermissions()
+  const { can } = usePermissions()
+  // Controls ask for the exact action they perform, so they hide for roles
+  // whose permissions no longer cover it.
+  const canEdit = can('society.balance')
 
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)

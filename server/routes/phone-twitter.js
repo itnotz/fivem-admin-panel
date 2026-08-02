@@ -1,7 +1,12 @@
 const express = require('express');
 const db = require('../db');
-const { authMiddleware, adminOrManagement } = require('../middleware');
+const { authMiddleware, requirePage, requirePageWrite, requireAction } = require('../middleware');
 const router = express.Router();
+// Every route in this router requires read access to the `phones` page.
+// Applied at the router level so a new endpoint cannot be added without a
+// gate; individual routes layer their own write/role checks on top.
+router.use(authMiddleware, requirePage('phones'));
+
 
 router.get('/', authMiddleware, async (req, res) => {
   const search = req.query.search?.trim() || '';
@@ -24,7 +29,7 @@ router.get('/', authMiddleware, async (req, res) => {
   }
 });
 
-router.put('/:username', authMiddleware, adminOrManagement, async (req, res) => {
+router.put('/:username', authMiddleware, requireAction('phone.socialEdit'), async (req, res) => {
   const orig = decodeURIComponent(req.params.username);
   const { username, display_name, phone_number, follower_count, following_count, verified } = req.body;
   const priv = req.body.private;
@@ -46,7 +51,7 @@ router.put('/:username', authMiddleware, adminOrManagement, async (req, res) => 
   }
 });
 
-router.put('/tweets/:id', authMiddleware, adminOrManagement, async (req, res) => {
+router.put('/tweets/:id', authMiddleware, requireAction('phone.socialEdit'), async (req, res) => {
   const id = req.params.id;
   const { content, like_count, reply_count, retweet_count } = req.body;
   try {
@@ -63,7 +68,7 @@ router.put('/tweets/:id', authMiddleware, adminOrManagement, async (req, res) =>
   }
 });
 
-router.delete('/tweets/:id', authMiddleware, adminOrManagement, async (req, res) => {
+router.delete('/tweets/:id', authMiddleware, requireAction('phone.socialDelete'), async (req, res) => {
   const id = req.params.id;
   try {
     const [[row]] = await db.query('SELECT id FROM phone_twitter_tweets WHERE id = ?', [id]);

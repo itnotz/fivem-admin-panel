@@ -1,8 +1,13 @@
 const express = require('express');
 const db = require('../db');
-const { authMiddleware, adminOrManagement } = require('../middleware');
+const { authMiddleware, requirePage, requirePageWrite, requireCapability, requireAction } = require('../middleware');
 
 const router = express.Router();
+// Every route in this router requires read access to the `flagged` page.
+// Applied at the router level so a new endpoint cannot be added without a
+// gate; individual routes layer their own write/role checks on top.
+router.use(authMiddleware, requirePage('flagged'));
+
 
 // license:abc123 → char1:abc123 for users table JOIN
 const LICENSE_TO_CHAR = `CONCAT('char1:', SUBSTRING(f.license, 9))`;
@@ -40,7 +45,9 @@ router.get('/', authMiddleware, async (req, res) => {
 });
 
 // POST /api/flagged — add a flag
-router.post('/', authMiddleware, adminOrManagement, async (req, res) => {
+// Writing flags is gated per-page rather than by the global canEdit flag, so a
+// role can be read-only on characters while still managing the watchlist.
+router.post('/', authMiddleware, requireAction('flag.add'), async (req, res) => {
   const { license, reason, admin_only = 0 } = req.body;
   if (!license || !reason) return res.status(400).json({ error: 'license and reason are required' });
   try {
@@ -56,7 +63,7 @@ router.post('/', authMiddleware, adminOrManagement, async (req, res) => {
 });
 
 // PUT /api/flagged/:id — edit a flag (all columns)
-router.put('/:id', authMiddleware, adminOrManagement, async (req, res) => {
+router.put('/:id', authMiddleware, requireAction('flag.edit'), async (req, res) => {
   const { license, reason, flagged, admin_only, added_by, notify } = req.body;
   try {
     const [[existing]] = await db.query('SELECT license, added_by, notify FROM flagged_users WHERE id = ?', [req.params.id]);
@@ -80,7 +87,8 @@ router.put('/:id', authMiddleware, adminOrManagement, async (req, res) => {
 });
 
 // DELETE /api/flagged/:id — remove a flag
-router.delete('/:id', authMiddleware, adminOrManagement, async (req, res) => {
+// Removing a flag is destructive, so it stays on canDelete rather than write.
+router.delete('/:id', authMiddleware, requireAction('flag.remove'), async (req, res) => {
   try {
     await db.query('DELETE FROM flagged_users WHERE id=?', [req.params.id]);
     res.json({ success: true });

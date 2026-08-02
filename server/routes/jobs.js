@@ -1,8 +1,13 @@
 const express = require('express');
 const db = require('../db');
-const { authMiddleware, adminOrManagement } = require('../middleware');
+const { authMiddleware, requirePage, requirePageWrite, requireAction } = require('../middleware');
 
 const router = express.Router();
+// Every route in this router requires read access to the `jobs` page.
+// Applied at the router level so a new endpoint cannot be added without a
+// gate; individual routes layer their own write/role checks on top.
+router.use(authMiddleware, requirePage('jobs'));
+
 
 // GET /api/jobs - list all jobs
 router.get('/', authMiddleware, async (req, res) => {
@@ -46,7 +51,7 @@ router.get('/:name/employees', authMiddleware, async (req, res) => {
 });
 
 // PUT /api/jobs/:name - edit job label
-router.put('/:name', authMiddleware, adminOrManagement, async (req, res) => {
+router.put('/:name', authMiddleware, requireAction('job.edit'), async (req, res) => {
   const { name } = req.params;
   const { label } = req.body;
   if (!label) return res.status(400).json({ error: 'label required' });
@@ -61,7 +66,7 @@ router.put('/:name', authMiddleware, adminOrManagement, async (req, res) => {
 });
 
 // PUT /api/jobs/:name/grades/:grade - edit grade (all columns)
-router.put('/:name/grades/:grade', authMiddleware, adminOrManagement, async (req, res) => {
+router.put('/:name/grades/:grade', authMiddleware, requireAction('job.gradeEdit'), async (req, res) => {
   const { name: jobName, grade } = req.params;
   try {
     const [[row]] = await db.query('SELECT * FROM job_grades WHERE job_name = ? AND grade = ?', [jobName, parseInt(grade)]);
@@ -90,7 +95,7 @@ router.put('/:name/grades/:grade', authMiddleware, adminOrManagement, async (req
 });
 
 // POST /api/jobs/:name/grades - add a new grade (handles extra columns like skin_male/skin_female)
-router.post('/:name/grades', authMiddleware, adminOrManagement, async (req, res) => {
+router.post('/:name/grades', authMiddleware, requireAction('job.gradeCreate'), async (req, res) => {
   const { name: jobName } = req.params;
   const { grade, name, label, salary } = req.body;
   if (grade === undefined || grade === null || grade === '') return res.status(400).json({ error: 'Grade number is required' });
@@ -134,7 +139,7 @@ router.post('/:name/grades', authMiddleware, adminOrManagement, async (req, res)
 });
 
 // DELETE /api/jobs/:name/grades/:grade - delete a grade
-router.delete('/:name/grades/:grade', authMiddleware, adminOrManagement, async (req, res) => {
+router.delete('/:name/grades/:grade', authMiddleware, requireAction('job.gradeDelete'), async (req, res) => {
   const { name: jobName, grade } = req.params;
   try {
     const [[row]] = await db.query('SELECT name, label FROM job_grades WHERE job_name = ? AND grade = ?', [jobName, parseInt(grade)]);
@@ -148,7 +153,7 @@ router.delete('/:name/grades/:grade', authMiddleware, adminOrManagement, async (
 });
 
 // POST /api/jobs - create a new job
-router.post('/', authMiddleware, adminOrManagement, async (req, res) => {
+router.post('/', authMiddleware, requireAction('job.create'), async (req, res) => {
   const { name, label } = req.body;
   if (!name || !label) return res.status(400).json({ error: 'name and label are required' });
   const cleanName = name.toLowerCase().replace(/[^a-z0-9_]/g, '_');
@@ -163,7 +168,7 @@ router.post('/', authMiddleware, adminOrManagement, async (req, res) => {
 });
 
 // DELETE /api/jobs/:name - delete job and all its grades
-router.delete('/:name', authMiddleware, adminOrManagement, async (req, res) => {
+router.delete('/:name', authMiddleware, requireAction('job.delete'), async (req, res) => {
   const { name } = req.params;
   try {
     const [[row]] = await db.query('SELECT label FROM jobs WHERE name = ?', [name]);

@@ -1,8 +1,13 @@
 const express = require('express');
 const db = require('../db');
-const { authMiddleware, adminOrManagement } = require('../middleware');
+const { authMiddleware, requirePage, requirePageWrite, requireAction } = require('../middleware');
 
 const router = express.Router();
+// Every route in this router requires read access to the `vehicles` page.
+// Applied at the router level so a new endpoint cannot be added without a
+// gate; individual routes layer their own write/role checks on top.
+router.use(authMiddleware, requirePage('vehicles'));
+
 
 function parseVehicle(v) {
   return {
@@ -83,7 +88,7 @@ router.get('/:plate/inventory', authMiddleware, async (req, res) => {
 });
 
 // POST /api/vehicles/:plate/inventory/:type/item
-router.post('/:plate/inventory/:type/item', authMiddleware, adminOrManagement, async (req, res) => {
+router.post('/:plate/inventory/:type/item', authMiddleware, requireAction('vehicle.storage'), async (req, res) => {
   const { plate, type } = req.params;
   if (type !== 'trunk' && type !== 'glovebox') return res.status(400).json({ error: 'type must be trunk or glovebox' });
   const { name, count, slot, weight, metadata } = req.body;
@@ -110,7 +115,7 @@ router.post('/:plate/inventory/:type/item', authMiddleware, adminOrManagement, a
 });
 
 // DELETE /api/vehicles/:plate/inventory/:type/slot/:slot
-router.delete('/:plate/inventory/:type/slot/:slot', authMiddleware, adminOrManagement, async (req, res) => {
+router.delete('/:plate/inventory/:type/slot/:slot', authMiddleware, requireAction('vehicle.storage'), async (req, res) => {
   const { plate, type, slot } = req.params;
   if (type !== 'trunk' && type !== 'glovebox') return res.status(400).json({ error: 'type must be trunk or glovebox' });
   const slotNum = parseInt(slot);
@@ -129,7 +134,7 @@ router.delete('/:plate/inventory/:type/slot/:slot', authMiddleware, adminOrManag
 });
 
 // PUT /api/vehicles/:plate
-router.put('/:plate', authMiddleware, adminOrManagement, async (req, res) => {
+router.put('/:plate', authMiddleware, requireAction('vehicle.edit'), async (req, res) => {
   const oldPlate = req.params.plate;
   const { newPlate, type, stored, impound, nickname, owner } = req.body;
   const finalPlate = (newPlate || '').trim().toUpperCase() || oldPlate;
@@ -159,7 +164,7 @@ router.put('/:plate', authMiddleware, adminOrManagement, async (req, res) => {
 });
 
 // POST /api/vehicles
-router.post('/', authMiddleware, adminOrManagement, async (req, res) => {
+router.post('/', authMiddleware, requireAction('vehicle.add'), async (req, res) => {
   const { owner, plate, model, type, stored } = req.body;
   if (!owner || !plate) return res.status(400).json({ error: 'owner and plate are required' });
   const cleanPlate = plate.trim().toUpperCase();
@@ -178,7 +183,7 @@ router.post('/', authMiddleware, adminOrManagement, async (req, res) => {
 });
 
 // DELETE /api/vehicles/:plate
-router.delete('/:plate', authMiddleware, adminOrManagement, async (req, res) => {
+router.delete('/:plate', authMiddleware, requireAction('vehicle.delete'), async (req, res) => {
   const { plate } = req.params;
   try {
     const [[row]] = await db.query('SELECT plate, owner FROM owned_vehicles WHERE plate = ?', [plate]);

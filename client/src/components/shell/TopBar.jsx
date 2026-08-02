@@ -6,6 +6,7 @@ import { ThemeToggle } from './ThemeToggle.jsx'
 import { NotificationBell } from './NotificationBell.jsx'
 import { UserMenu } from './UserMenu.jsx'
 import { TourButton } from './TourButton.jsx'
+import { BrandMark, APP_NAME } from './BrandMark.jsx'
 import { useCommandPalette } from '../../providers/CommandPaletteProvider.jsx'
 import { pageNameForPath } from '../../lib/pageRegistry.js'
 
@@ -29,12 +30,12 @@ export function TopBar() {
   return (
     <header className="sticky top-0 z-[400] h-14 flex items-center gap-3 px-4 sm:px-5 glass border-b border-line">
       <div className="flex items-center gap-2.5 shrink-0">
-        <img src="/bluebird-logo.png" alt="BlueBirdRP" className="size-8 object-contain" />
+        <BrandMark size="sm" />
         <span className="hidden sm:block h-5 w-px bg-line" />
         <span className="text-[14px] font-semibold text-ink tracking-tight">{pageName}</span>
         <span className="hidden md:flex items-center gap-1.5 text-[12px] text-ink-3">
           <span className="size-1.5 rounded-full bg-success" />
-          BlueBirdRP
+          {APP_NAME}
         </span>
       </div>
 

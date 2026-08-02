@@ -5,7 +5,7 @@
     <link rel="icon" type="image/png" href="/logo.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
-    <title>BlueBirdRP · Admin</title>
+    <title>ARGUS</title>
     <!-- Theme init runs before the bundle to prevent a flash of the wrong theme.
          Mirrors composables/useTheme.js: reads localStorage `apollo_settings`. -->
     <script>
@@ -19,11 +19,11 @@
           }
           document.documentElement.setAttribute('data-theme', resolved || 'dark')
           var ACCENTS = {
-            blue:   { base:'#8FBFD4', soft:'rgba(143,191,212,0.16)', hover:'#A4CFE0', ring:'rgba(143,191,212,0.40)' },
-            teal:   { base:'#30B0C7', soft:'rgba(48,176,199,0.14)',  hover:'#5AC8DA', ring:'rgba(48,176,199,0.32)' },
-            green:  { base:'#34C759', soft:'rgba(52,199,89,0.14)',   hover:'#4CD964', ring:'rgba(52,199,89,0.32)' },
-            red:    { base:'#FF453A', soft:'rgba(255,69,58,0.14)',   hover:'#FF6961', ring:'rgba(255,69,58,0.32)' },
-            amber:  { base:'#FF9F0A', soft:'rgba(255,159,10,0.14)',  hover:'#FFB340', ring:'rgba(255,159,10,0.32)' }
+            blue:   { base:'#3B82F6', soft:'rgba(59,130,246,0.16)',  hover:'#60A5FA', ring:'rgba(59,130,246,0.40)', ink:'#FFFFFF' },
+            teal:   { base:'#30B0C7', soft:'rgba(48,176,199,0.14)',  hover:'#5AC8DA', ring:'rgba(48,176,199,0.32)', ink:'#0B1016' },
+            green:  { base:'#34C759', soft:'rgba(52,199,89,0.14)',   hover:'#4CD964', ring:'rgba(52,199,89,0.32)',  ink:'#0B1016' },
+            red:    { base:'#FF453A', soft:'rgba(255,69,58,0.14)',   hover:'#FF6961', ring:'rgba(255,69,58,0.32)',  ink:'#0B1016' },
+            amber:  { base:'#FF9F0A', soft:'rgba(255,159,10,0.14)',  hover:'#FFB340', ring:'rgba(255,159,10,0.32)', ink:'#0B1016' }
           }
           var a = ACCENTS[s.accentColor] || ACCENTS.blue
           var el = document.documentElement
@@ -31,6 +31,7 @@
           el.style.setProperty('--accent-soft', a.soft)
           el.style.setProperty('--accent-hover', a.hover)
           el.style.setProperty('--accent-ring', a.ring)
+          el.style.setProperty('--accent-ink', a.ink)
         } catch (e) {
           document.documentElement.setAttribute('data-theme', 'dark')
         }

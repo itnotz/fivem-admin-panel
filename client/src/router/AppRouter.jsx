@@ -20,8 +20,8 @@ import Housing from '../pages/Housing.jsx'
 import Billing from '../pages/Billing.jsx'
 import Notifications from '../pages/Notifications.jsx'
 import Logs from '../pages/Logs.jsx'
-import ActivityLog from '../pages/ActivityLog.jsx'
-import Sanctions from '../pages/Sanctions.jsx'
+import PlayerDossier from '../pages/PlayerDossier.jsx'
+import StaffReport from '../pages/StaffReport.jsx'
 import SQLBrowser from '../pages/SQLBrowser.jsx'
 import QueryRunner from '../pages/QueryRunner.jsx'
 import ContentAudit from '../pages/ContentAudit.jsx'
@@ -52,8 +52,8 @@ const BUILT_PAGES = {
   '/billing': Billing,
   '/notifications': Notifications,
   '/logs': Logs,
-  '/activity': ActivityLog,
-  '/sanctions': Sanctions,
+  '/dossier': PlayerDossier,
+  '/staff-report': StaffReport,
   '/sql-browser': SQLBrowser,
   '/query-runner': QueryRunner,
   '/content-audit': ContentAudit,
@@ -95,6 +95,12 @@ export function AppRouter() {
         <Route
           path="/players/:identifier"
           element={<RequirePage page="players"><PlayerProfile /></RequirePage>}
+        />
+
+        {/* A dossier on one character; /dossier itself is the picker */}
+        <Route
+          path="/dossier/:identifier"
+          element={<RequirePage page="dossier"><PlayerDossier /></RequirePage>}
         />
 
         <Route path="*" element={<Navigate to="/dashboard" replace />} />

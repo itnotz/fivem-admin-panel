@@ -1,8 +1,13 @@
 const express = require('express');
 const db = require('../db');
-const { authMiddleware, adminOrManagement } = require('../middleware');
+const { authMiddleware, requirePage, requirePageWrite, requireAction } = require('../middleware');
 
 const router = express.Router();
+// Every route in this router requires read access to the `phones` page.
+// Applied at the router level so a new endpoint cannot be added without a
+// gate; individual routes layer their own write/role checks on top.
+router.use(authMiddleware, requirePage('phones'));
+
 
 // GET /api/phones
 router.get('/', authMiddleware, async (req, res) => {
@@ -44,7 +49,7 @@ router.get('/', authMiddleware, async (req, res) => {
 });
 
 // PUT /api/phones/:phoneId
-router.put('/:phoneId', authMiddleware, adminOrManagement, async (req, res) => {
+router.put('/:phoneId', authMiddleware, requireAction('phone.deviceEdit'), async (req, res) => {
   const { phone_number, name } = req.body;
   try {
     await db.query('UPDATE phone_phones SET phone_number = ?, name = ? WHERE id = ?',
@@ -54,7 +59,7 @@ router.put('/:phoneId', authMiddleware, adminOrManagement, async (req, res) => {
 });
 
 // DELETE /api/phones/:phoneId
-router.delete('/:phoneId', authMiddleware, adminOrManagement, async (req, res) => {
+router.delete('/:phoneId', authMiddleware, requireAction('phone.deviceDelete'), async (req, res) => {
   try {
     await db.query('DELETE FROM phone_phones WHERE id = ?', [req.params.phoneId]);
     res.json({ success: true });

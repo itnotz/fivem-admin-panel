@@ -1,8 +1,13 @@
 const express = require('express');
 const db = require('../db');
-const { authMiddleware, adminOrManagement } = require('../middleware');
+const { authMiddleware, requirePage, requirePageWrite, requireAction } = require('../middleware');
 
 const router = express.Router();
+// Every route in this router requires read access to the `housing` page.
+// Applied at the router level so a new endpoint cannot be added without a
+// gate; individual routes layer their own write/role checks on top.
+router.use(authMiddleware, requirePage('housing'));
+
 
 function parseRows(allRows) {
   return allRows.map(r => {
@@ -72,7 +77,7 @@ router.get('/', authMiddleware, async (req, res) => {
 });
 
 // PUT /api/houses/:houseId
-router.put('/:houseId', authMiddleware, adminOrManagement, async (req, res) => {
+router.put('/:houseId', authMiddleware, requireAction('housing.edit'), async (req, res) => {
   const houseId = decodeURIComponent(req.params.houseId);
   const { player_name, player_identifier, locked, for_sale, sale_price, houseKeys } = req.body;
 
@@ -109,7 +114,7 @@ router.put('/:houseId', authMiddleware, adminOrManagement, async (req, res) => {
 });
 
 // DELETE /api/houses/:houseId
-router.delete('/:houseId', authMiddleware, adminOrManagement, async (req, res) => {
+router.delete('/:houseId', authMiddleware, requireAction('housing.delete'), async (req, res) => {
   const houseId = decodeURIComponent(req.params.houseId);
 
   try {

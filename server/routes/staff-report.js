@@ -86,16 +86,20 @@ async function sanctionAggregates(days) {
 /**
  * Per-staff report-handling stats.
  *
- * apollo_reports stores the closer as a display name (`closed_by_name`) and an
- * identifier (`closed_by`), neither of which is guaranteed to equal the panel
- * username. Both are returned so the caller can match on either.
+ * apollo_reports records the closer as a display name, which is not guaranteed
+ * to equal the panel username — some installs also carry an identifier column
+ * (`closed_by`). Select it only when it exists, and let the caller match on
+ * whichever identities came back.
  */
 async function reportAggregates(days) {
   if (!(await hasColumns('apollo_reports', ['closed_by_name', 'closed_at', 'created_at']))) return [];
 
+  const hasCloserId = await hasColumns('apollo_reports', ['closed_by']);
+  const closerId = hasCloserId ? 'closed_by' : 'NULL AS closed_by';
+
   const [rows] = await db.query(`
     SELECT closed_by_name,
-           closed_by,
+           ${closerId},
            COUNT(*) AS reports_closed,
            ROUND(AVG(TIMESTAMPDIFF(MINUTE, created_at, closed_at)), 1) AS avg_close_minutes,
            MAX(closed_at) AS last_closed
@@ -104,7 +108,7 @@ async function reportAggregates(days) {
       AND closed_by_name IS NOT NULL
       AND closed_by_name != '(Self-Closed)'
       AND closed_at >= DATE_SUB(NOW(), INTERVAL ? DAY)
-    GROUP BY closed_by, closed_by_name
+    GROUP BY ${hasCloserId ? 'closed_by, ' : ''}closed_by_name
   `, [days]);
 
   return rows;

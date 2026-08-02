@@ -75,23 +75,31 @@ const SOURCES = [
   {
     key: 'report',
     label: 'Reports',
-    available: () => hasColumns('apollo_reports', ['id', 'player_identifier', 'created_at']),
-    build: () => ({
-      from: `FROM apollo_reports r`,
-      select: branch({
-        row_key: `CONCAT('report-', r.id)`,
-        ts: 'r.created_at',
-        category: `'report'`,
-        char_identifier: 'r.player_identifier',
-        char_name: 'r.player_name',
-        details: `CONCAT('Report #', r.id, CASE WHEN r.closed_at IS NULL THEN ' — open'
-                    ELSE CONCAT(' — closed by ', COALESCE(r.closed_by_name,'unknown')) END)`,
-        target_name: 'NULLIF(r.closed_by_name, \'(Self-Closed)\')',
-      }),
-      search: ['r.player_name', 'r.closed_by_name', 'r.player_identifier'],
-      charCol: 'r.player_identifier',
-      plateCol: null,
-    }),
+    // Forks disagree on who a report names: `reporter_identifier` here,
+    // `player_identifier` elsewhere. Resolve rather than assume.
+    available: async () => !!(await reportIdCol()),
+    build: async () => {
+      const idCol = await reportIdCol();
+      const nameCol = (await safePick('apollo_reports', ['reporter_name', 'player_name'])) || idCol;
+      const subject = await safePick('apollo_reports', ['subject', 'message', 'type']);
+      return {
+        from: `FROM apollo_reports r`,
+        select: branch({
+          row_key: `CONCAT('report-', r.id)`,
+          ts: 'r.created_at',
+          category: `'report'`,
+          char_identifier: `r.\`${idCol}\``,
+          char_name: `r.\`${nameCol}\``,
+          details: `CONCAT('Report #', r.id${subject ? `, ': ', COALESCE(r.\`${subject}\`,'no subject')` : ''},
+                      CASE WHEN r.closed_at IS NULL THEN ' — open'
+                      ELSE CONCAT(' — closed by ', COALESCE(r.closed_by_name,'unknown')) END)`,
+          target_name: `NULLIF(r.closed_by_name, '(Self-Closed)')`,
+        }),
+        search: [`r.\`${nameCol}\``, 'r.closed_by_name', `r.\`${idCol}\``, ...(subject ? [`r.\`${subject}\``] : [])],
+        charCol: `r.\`${idCol}\``,
+        plateCol: null,
+      };
+    },
   },
 
   {
@@ -217,7 +225,13 @@ async function safePick(table, candidates) {
   return col && SAFE_IDENT.test(col) ? col : null;
 }
 const jobTs = () => safePick('user_jobs', ['created_at', 'date', 'timestamp', 'added_at']);
-const vehicleTs = () => safePick('owned_vehicles', ['created_at', 'date', 'timestamp', 'bought_at']);
+const vehicleTs = () => safePick('owned_vehicles', ['created_at', 'date', 'timestamp', 'bought_at', 'last_accessed']);
+
+/** Whichever column apollo_reports uses to identify the player, if any. */
+async function reportIdCol() {
+  if (!(await hasColumns('apollo_reports', ['id', 'created_at']))) return null;
+  return safePick('apollo_reports', ['reporter_identifier', 'player_identifier']);
+}
 
 /** Sources whose tables exist on this install, with their SQL resolved. */
 async function activeSources() {

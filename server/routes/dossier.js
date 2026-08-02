@@ -124,42 +124,58 @@ router.get('/:identifier', authMiddleware, canAccess, async (req, res) => {
     const placeholders = allIdentifiers.map(() => '?').join(',');
 
     // ── Platform identities and connection history ───────────────────────
-    const identityRows = await safeQuery(`
-      SELECT DISTINCT steam, discord, fivem, ip
-      FROM users_identifiers WHERE license_hash = ?
-    `, [hash]);
+    // Not every install carries every platform column (`fivem` is often absent),
+    // and selecting a missing one would take the whole identity section down.
+    const PLATFORM_FIELDS = ['steam', 'discord', 'fivem'];
+    const idCols = [];
+    for (const f of PLATFORM_FIELDS) {
+      if (await hasColumns('users_identifiers', [f])) idCols.push(f);
+    }
+    const hasIp = await hasColumns('users_identifiers', ['ip']);
 
-    const ips = [...new Set(identityRows.map((r) => r.ip).filter(Boolean))];
+    const identityRows = idCols.length || hasIp
+      ? await safeQuery(
+          `SELECT DISTINCT ${[...idCols, ...(hasIp ? ['ip'] : [])].map((c) => `\`${c}\``).join(', ')}
+           FROM users_identifiers WHERE license_hash = ?`,
+          [hash]
+        )
+      : [];
+
+    const uniq = (field) => [...new Set(identityRows.map((r) => r[field]).filter(Boolean))];
+    const ips = hasIp ? uniq('ip') : [];
     const platforms = {
       license: licenceKey,
-      steam:   [...new Set(identityRows.map((r) => r.steam).filter(Boolean))],
-      discord: [...new Set(identityRows.map((r) => r.discord).filter(Boolean))],
-      fivem:   [...new Set(identityRows.map((r) => r.fivem).filter(Boolean))],
+      steam:   idCols.includes('steam')   ? uniq('steam')   : [],
+      discord: idCols.includes('discord') ? uniq('discord') : [],
+      fivem:   idCols.includes('fivem')   ? uniq('fivem')   : [],
     };
 
     // ── Linked accounts: other licences seen on the same IP or platform ID ─
     // This is the ban-evasion signal — a different licence hash that shares a
     // connection fingerprint with this one.
     let linkedAccounts = [];
-    if (await hasColumns('users_identifiers', ['license_hash', 'ip'])) {
+    if (await hasColumns('users_identifiers', ['license_hash'])) {
       const matchTerms = [];
       const matchParams = [];
 
-      if (ips.length) {
+      if (hasIp && ips.length) {
         matchTerms.push(`ip IN (${ips.map(() => '?').join(',')})`);
         matchParams.push(...ips);
       }
-      for (const field of ['steam', 'discord', 'fivem']) {
+      for (const field of idCols) {
         if (platforms[field].length) {
-          matchTerms.push(`${field} IN (${platforms[field].map(() => '?').join(',')})`);
+          matchTerms.push(`\`${field}\` IN (${platforms[field].map(() => '?').join(',')})`);
           matchParams.push(...platforms[field]);
         }
       }
 
       if (matchTerms.length) {
+        const picks = [
+          ...idCols.map((c) => `MAX(\`${c}\`) AS \`${c}\``),
+          ...(hasIp ? ['MAX(ip) AS ip'] : []),
+        ].join(', ');
         const linkRows = await safeQuery(`
-          SELECT DISTINCT license_hash,
-                 MAX(steam) AS steam, MAX(discord) AS discord, MAX(ip) AS ip
+          SELECT license_hash${picks ? ', ' + picks : ''}
           FROM users_identifiers
           WHERE (${matchTerms.join(' OR ')}) AND license_hash != ?
           GROUP BY license_hash
@@ -209,14 +225,21 @@ router.get('/:identifier', authMiddleware, canAccess, async (req, res) => {
       [licenceKey, identifier]
     );
 
-    const reports = await safeQuery(`
-      SELECT id, player_name, player_identifier, status, created_at, closed_at,
-             closed_by_name, TIMESTAMPDIFF(MINUTE, created_at, closed_at) AS close_minutes
+    // Report tables name the player differently between forks.
+    const rIdCol = await pickColumn('apollo_reports', ['reporter_identifier', 'player_identifier']);
+    const rNameCol = await pickColumn('apollo_reports', ['reporter_name', 'player_name']);
+    const rSubject = await pickColumn('apollo_reports', ['subject', 'message']);
+    const reports = rIdCol ? await safeQuery(`
+      SELECT id, \`${rIdCol}\` AS player_identifier,
+             ${rNameCol ? `\`${rNameCol}\`` : 'NULL'} AS player_name,
+             ${rSubject ? `\`${rSubject}\`` : 'NULL'} AS subject,
+             status, created_at, closed_at, closed_by_name,
+             TIMESTAMPDIFF(MINUTE, created_at, closed_at) AS close_minutes
       FROM apollo_reports
-      WHERE player_identifier IN (${placeholders})
+      WHERE \`${rIdCol}\` IN (${placeholders})
       ORDER BY created_at DESC
       LIMIT 100
-    `, allIdentifiers);
+    `, allIdentifiers) : [];
 
     const staffActions = await safeQuery(`
       SELECT id, performed_by, action, created_at
@@ -236,12 +259,20 @@ router.get('/:identifier', authMiddleware, canAccess, async (req, res) => {
       LIMIT 200
     `, allIdentifiers);
 
-    const properties = await safeQuery(`
-      SELECT name, price, JSON_UNQUOTE(JSON_EXTRACT(ownerInfo, '$.identifier')) AS owner
+    // housing_v3 keeps most detail inside JSON blobs; the flat `name`/`price`
+    // columns this originally assumed don't exist on every install.
+    const houseLabel = await pickColumn('housing_v3', ['name', 'houseId', 'house']);
+    const properties = houseLabel ? await safeQuery(`
+      SELECT \`${houseLabel}\` AS name,
+             COALESCE(
+               JSON_UNQUOTE(JSON_EXTRACT(salesInfo, '$.price')),
+               JSON_UNQUOTE(JSON_EXTRACT(houseInfo, '$.price'))
+             ) AS price,
+             JSON_UNQUOTE(JSON_EXTRACT(ownerInfo, '$.identifier')) AS owner
       FROM housing_v3
       WHERE JSON_UNQUOTE(JSON_EXTRACT(ownerInfo, '$.identifier')) IN (${placeholders})
       LIMIT 100
-    `, allIdentifiers);
+    `, allIdentifiers) : [];
 
     const bills = await safeQuery(`
       SELECT id, identifier, label, sender, amount, paid, date

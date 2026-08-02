@@ -6,8 +6,16 @@ const { authMiddleware, requirePage } = require('../middleware');
 const router = express.Router();
 const CONFIG_PATH = path.join(__dirname, '../config/permissions.json');
 
-const ALL_PAGES = ['players','flagged','vehicles','vehicle-catalog','phones','inventory','jobs','housing','billing','content-audit','access-control','notifications','logs','sql-browser','query-runner'];
-const DB_PAGES  = ['players','flagged','vehicles','vehicle-catalog','phones','inventory','jobs','housing','billing','content-audit'];
+// Every page key the panel gates on. `migrate()` writes this onto the owner
+// role, so a key missing here shows as unchecked in Access Control even though
+// the locked owner role can still reach it.
+// Keep in sync with the `page` values in client/src/lib/pageRegistry.js.
+const ALL_PAGES = [
+  'players', 'flagged', 'sanctions', 'vehicles', 'vehicle-catalog', 'phones',
+  'inventory', 'jobs', 'housing', 'billing', 'content-audit', 'reports',
+  'activity', 'dossier', 'staff-report', 'access-control', 'notifications',
+  'logs', 'sql-browser', 'query-runner',
+];
 
 const BUILTIN_LABELS  = { owner: 'Owner', management: 'Management', admin: 'Admin' };
 const BUILTIN_COLORS  = { owner: '#2596be', management: '#dc2626', admin: '#ec4899' };

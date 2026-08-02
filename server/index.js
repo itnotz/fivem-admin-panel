@@ -87,6 +87,11 @@ app.use('/api/sanctions',          require('./routes/sanctions'));
 app.use('/api/access-control',     require('./routes/access-control'));
 app.use('/api/reports',            require('./routes/reports'));
 
+// ── Reporting surfaces (read-only) ──
+app.use('/api/activity',           require('./routes/activity'));
+app.use('/api/staff-report',       require('./routes/staff-report'));
+app.use('/api/dossier',            require('./routes/dossier'));
+
 // Serve React frontend (built to client/dist by Vite)
 const clientBuild = path.join(__dirname, '../client/dist');
 if (require('fs').existsSync(clientBuild)) {

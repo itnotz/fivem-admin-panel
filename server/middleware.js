@@ -23,6 +23,28 @@ function requirePage(page) {
   };
 }
 
+/**
+ * Capability check — the fine-grained flags in permissions.json
+ * (canViewIPs, canViewSensitive, canExport, canRunWriteSQL …) that sit
+ * alongside the coarse `pages` list.
+ *
+ * `locked` roles (owner) hold every capability. Everyone else must have the
+ * flag set explicitly, so a new capability defaults to closed.
+ */
+function hasCapability(roleName, capability) {
+  const role = loadPermsSync()[roleName];
+  if (!role) return false;
+  return !!role.locked || role[capability] === true;
+}
+
+/** Route guard form of hasCapability. */
+function requireCapability(capability) {
+  return (req, res, next) => {
+    if (hasCapability(req.user?.role, capability)) return next();
+    res.status(403).json({ error: 'Insufficient permissions' });
+  };
+}
+
 // Routes to skip entirely (noisy, low-value)
 const SKIP_PATHS = ['/api/auth/me', '/api/stats'];
 const SKIP_PREFIXES = ['/api/logs'];
@@ -161,4 +183,7 @@ function managementOnly(req, res, next) {
 // Kept as alias for backwards compat
 const managementOrAdmin = adminOrManagement;
 
-module.exports = { authMiddleware, adminOnly, adminOrManagement, managementOnly, managementOrAdmin, requirePage, auditLog, logDirect };
+module.exports = {
+  authMiddleware, adminOnly, adminOrManagement, managementOnly, managementOrAdmin,
+  requirePage, hasCapability, requireCapability, auditLog, logDirect,
+};

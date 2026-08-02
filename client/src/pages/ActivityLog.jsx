@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import {
   Activity, LogIn, Package, Car, CreditCard, Crosshair, Skull,
-  HeartPulse, Briefcase, RefreshCw, MapPin, X,
+  HeartPulse, Briefcase, RefreshCw, MapPin, X, Gavel, FileText, ShieldCheck,
 } from 'lucide-react'
 import api from '../lib/api.js'
 import { useDebounce } from '../hooks/useDebounce.js'
@@ -13,23 +13,29 @@ import {
 } from '../components/ui/index.js'
 import { cn } from '../lib/cn.js'
 
-// Each player-activity category → its label, semantic tone and icon.
-// Tone is reserved for MEANING (combat/death = danger, medical/economy = good).
+// Each activity category → its label, semantic tone and icon.
+// Tone is reserved for MEANING (combat/death/moderation = danger, economy = good).
+//
+// Which of these actually appear is decided by the server: /activity/filters
+// reports the categories this database can supply, and the chips are built from
+// that. The extra entries below (connection, inventory, combat, death, medical)
+// are kept so the page lights up automatically if a game-side event log is
+// added later — they simply never render while no table backs them.
 const CATEGORIES = {
   connection: { label: 'Connection', tone: 'neutral', icon: LogIn },
   inventory:  { label: 'Inventory',  tone: 'accent',  icon: Package },
-  vehicle:    { label: 'Vehicle',    tone: 'accent',  icon: Car },
+  vehicle:    { label: 'Vehicles',   tone: 'accent',  icon: Car },
   economy:    { label: 'Economy',    tone: 'success', icon: CreditCard },
   combat:     { label: 'Combat',     tone: 'danger',  icon: Crosshair },
   death:      { label: 'Death',      tone: 'danger',  icon: Skull },
   medical:    { label: 'Medical',    tone: 'success', icon: HeartPulse },
-  job:        { label: 'Job',        tone: 'neutral', icon: Briefcase },
+  job:        { label: 'Jobs',       tone: 'neutral', icon: Briefcase },
+  moderation: { label: 'Moderation', tone: 'danger',  icon: Gavel },
+  report:     { label: 'Reports',    tone: 'warning', icon: FileText },
+  staff:      { label: 'Staff Actions', tone: 'accent', icon: ShieldCheck },
 }
 
-const CHIPS = [
-  { key: '', label: 'All Events' },
-  ...Object.entries(CATEGORIES).map(([key, c]) => ({ key, label: c.label, icon: c.icon })),
-]
+const FALLBACK_CATEGORY = { label: 'Event', tone: 'neutral', icon: Activity }
 
 export default function ActivityLog() {
   const [search, setSearch] = useState('')
@@ -55,6 +61,17 @@ export default function ActivityLog() {
   const chars = filters?.characters || []
   const vehs = filters?.vehicles || []
 
+  // Only offer categories this database can actually supply. The server labels
+  // each one; CATEGORIES supplies the icon and tone.
+  const chips = [
+    { key: '', label: 'All Events' },
+    ...(filters?.categories || []).map(({ key, label }) => ({
+      key,
+      label: CATEGORIES[key]?.label || label,
+      icon: (CATEGORIES[key] || FALLBACK_CATEGORY).icon,
+    })),
+  ]
+
   const hasFilters = !!(search || character || vehicle || category)
   const clear = () => { setSearch(''); setCharacter(''); setVehicle(''); setCategory('') }
 
@@ -69,7 +86,7 @@ export default function ActivityLog() {
     },
     {
       key: 'category', header: 'Type', width: 140, render: (l) => {
-        const c = CATEGORIES[l.category] || CATEGORIES.job
+        const c = CATEGORIES[l.category] || FALLBACK_CATEGORY
         const Icon = c.icon
         return <Badge tone={c.tone}><Icon className="size-3" />{c.label}</Badge>
       },
@@ -106,7 +123,7 @@ export default function ActivityLog() {
 
   return (
     <div>
-      <PageHeader title="Activity Log" subtitle="Search everything players do — connections, items, vehicles, money, combat, deaths & more" />
+      <PageHeader title="Activity Log" subtitle="One chronological feed across moderation, reports, economy, jobs and staff actions" />
 
       {/* Filters */}
       <Card className="p-3 mb-4">
@@ -123,7 +140,7 @@ export default function ActivityLog() {
           <Button size="sm" variant="ghost" onClick={() => refetch()}><RefreshCw className={cn('size-3.5', isFetching && 'animate-spin-slow')} /> Refresh</Button>
           {hasFilters && <Button size="sm" variant="ghost" onClick={clear}><X className="size-3.5" /> Clear</Button>}
         </div>
-        <FilterChips chips={CHIPS} value={category} onChange={setCategory} className="mt-3" />
+        {chips.length > 1 && <FilterChips chips={chips} value={category} onChange={setCategory} className="mt-3" />}
       </Card>
 
       {/* Results */}

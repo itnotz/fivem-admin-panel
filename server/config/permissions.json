@@ -12,7 +12,9 @@
       "phones",
       "content-audit",
       "reports",
-      "sanctions"
+      "sanctions",
+      "activity",
+      "dossier"
     ],
     "canEdit": true,
     "canDelete": true,
@@ -39,7 +41,10 @@
       "vehicle-catalog",
       "query-runner",
       "reports",
-      "sanctions"
+      "sanctions",
+      "activity",
+      "dossier",
+      "staff-report"
     ],
     "canEdit": true,
     "canDelete": true,
@@ -69,7 +74,9 @@
       "vehicle-catalog",
       "content-audit",
       "reports",
-      "sanctions"
+      "sanctions",
+      "activity",
+      "dossier"
     ],
     "canEdit": false,
     "canDelete": false,
@@ -94,7 +101,9 @@
       "phones",
       "query-runner",
       "reports",
-      "sanctions"
+      "sanctions",
+      "activity",
+      "dossier"
     ],
     "canEdit": true,
     "canDelete": true,
@@ -121,7 +130,10 @@
       "notifications",
       "logs",
       "sql-browser",
-      "sanctions"
+      "sanctions",
+      "activity",
+      "dossier",
+      "staff-report"
     ],
     "canEdit": true,
     "canDelete": true,

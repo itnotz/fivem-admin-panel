@@ -8,6 +8,29 @@ const router = express.Router();
 // gate; individual routes layer their own write/role checks on top.
 router.use(authMiddleware, requirePage('billing'));
 
+// GET /stats — headline figures for the page's metric row. Declared before
+// any parameterised route so 'stats' is never read as a path parameter.
+// Bills and invoices are separate tables; either may be absent.
+router.get('/stats', authMiddleware, async (req, res) => {
+  try {
+    let bills = 0, unpaid = 0, owed = 0, invoices = 0, pending = 0, any = false;
+    try {
+      const [[b]] = await db.query(`SELECT COUNT(*) total, SUM(paid=0) unpaid, SUM(CASE WHEN paid=0 THEN amount ELSE 0 END) owed FROM billing`);
+      bills = Number(b.total)||0; unpaid = Number(b.unpaid)||0; owed = Number(b.owed)||0; any = true;
+    } catch {}
+    try {
+      const [[i]] = await db.query(`SELECT COUNT(*) total, SUM(status='pending') pending FROM vivum_invoices`);
+      invoices = Number(i.total)||0; pending = Number(i.pending)||0; any = true;
+    } catch {}
+    if (!any) return res.json({ unavailable: true });
+    res.json({ bills, unpaid, owed, invoices, pending });
+  } catch (err) {
+    // A schema this panel does not have is not an error worth failing on.
+    if (['ER_NO_SUCH_TABLE','ER_BAD_FIELD_ERROR','ER_BAD_DB_ERROR'].includes(err.code)) return res.json({ unavailable: true });
+    res.status(500).json({ error: err.message });
+  }
+});
+
 
 const B_WHERE = `(b.label LIKE ? OR b.identifier LIKE ? OR b.sender LIKE ? OR CONCAT(u.firstname,' ',u.lastname) LIKE ?)`;
 const I_WHERE = `(vi.summary LIKE ? OR vi.recipient LIKE ? OR vi.sender LIKE ? OR CONCAT(u.firstname,' ',u.lastname) LIKE ?)`;

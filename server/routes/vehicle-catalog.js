@@ -8,6 +8,20 @@ const router = express.Router();
 // gate; individual routes layer their own write/role checks on top.
 router.use(authMiddleware, requirePage('vehicle-catalog'));
 
+// GET /stats — headline figures for the page's metric row. Declared before
+// any parameterised route so 'stats' is never read as a path parameter.
+// Source: vehicles (the catalog table, not owned_vehicles).
+router.get('/stats', authMiddleware, async (req, res) => {
+  try {
+    const [[r]] = await db.query(`SELECT COUNT(*) total, COUNT(DISTINCT category) categories FROM vehicles`);
+    res.json({ total: Number(r.total)||0, categories: Number(r.categories)||0 });
+  } catch (err) {
+    // A schema this panel does not have is not an error worth failing on.
+    if (['ER_NO_SUCH_TABLE','ER_BAD_FIELD_ERROR','ER_BAD_DB_ERROR'].includes(err.code)) return res.json({ unavailable: true });
+    res.status(500).json({ error: err.message });
+  }
+});
+
 
 // GET /api/vehicle-catalog?search=&category=&page=1&limit=50
 router.get('/', authMiddleware, async (req, res) => {

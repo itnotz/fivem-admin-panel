@@ -32,10 +32,14 @@ export function ListPage({
   filters,
   chips,
   table,
+  content,
   pagination,
   children,
 }) {
-  const hasStats = Array.isArray(stats) && stats.length > 0
+  // `stats` entries may be null so a page can drop a card conditionally —
+  // typically when its source table is unavailable.
+  const cards = (stats || []).filter(Boolean)
+  const hasStats = cards.length > 0
 
   return (
     <div>
@@ -44,9 +48,9 @@ export function ListPage({
       {hasStats && (
         <div className={cn(
           'grid gap-3 mb-5 grid-cols-2',
-          stats.length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-4'
+          cards.length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-4'
         )}>
-          {stats.map((s, i) => (
+          {cards.map((s, i) => (
             <StatCard
               key={s.key || s.label || i}
               icon={s.icon} tone={s.tone || 'accent'}
@@ -69,7 +73,9 @@ export function ListPage({
       )}
 
       <Card className="overflow-hidden p-0">
-        <DataTable {...table} />
+        {/* Most pages hand over a DataTable spec; a few (Housing) render their
+            own expandable table and pass it as `content` instead. */}
+        {table ? <DataTable {...table} /> : content}
         {/* Hide pagination entirely when there is nothing to page through,
             rather than rendering an empty control under an empty table. */}
         {pagination && pagination.total > 0 && (

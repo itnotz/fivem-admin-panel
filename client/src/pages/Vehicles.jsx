@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
-import { Plus, Pencil, Trash2, Package, Car } from 'lucide-react'
+import { Plus, Pencil, Trash2, Package, Car, Warehouse, Lock, AlertTriangle } from 'lucide-react'
 import api, { errMsg } from '../lib/api.js'
 import { useDebounce } from '../hooks/useDebounce.js'
 import { usePermissions } from '../hooks/usePermissions.js'
 import { useToast } from '../providers/ToastProvider.jsx'
 import { VehicleInventoryModal } from '../components/vehicles/VehicleInventoryModal.jsx'
 import {
-  PageHeader, Card, SearchInput, FilterChips, DataTable, RowActions, IconButton,
-  Button, Badge, Pagination, Modal, ConfirmDialog, Field, Input, Select,
+  ListPage, SearchInput, RowActions, IconButton,
+  Button, Badge, Modal, ConfirmDialog, Field, Input, Select,
 } from '../components/ui/index.js'
 
 const prettyModel = (m) => (m ? m.replace(/_/g, ' ').toUpperCase() : '—')
@@ -38,6 +38,13 @@ export default function Vehicles() {
   const [limit, setLimit] = useState(50)
   const debSearch = useDebounce(search, 350)
   useEffect(() => { setPage(1) }, [debSearch, status, limit])
+
+  // Real totals for the metric row. Returns { unavailable: true } rather than
+  // failing if owned_vehicles is missing, so the page still renders.
+  const { data: stats } = useQuery({
+    queryKey: ['vehicles-stats'],
+    queryFn: () => api.get('/vehicles/stats').then((r) => r.data),
+  })
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['vehicles', { search: debSearch, status, page, limit }],
@@ -119,25 +126,27 @@ export default function Vehicles() {
   ]
 
   return (
-    <div>
-      <PageHeader
-        title="Owned Vehicles"
-        subtitle="All vehicles registered in owned_vehicles"
-        actions={canEdit && <Button variant="primary" onClick={openAdd}><Plus className="size-4" /> Add Vehicle</Button>}
-      />
-
-      <div className="flex items-center gap-3 mb-3 flex-wrap">
+    <ListPage
+      title="Owned Vehicles"
+      subtitle="All vehicles registered in owned_vehicles"
+      actions={canEdit && <Button variant="primary" onClick={openAdd}><Plus className="size-4" /> Add Vehicle</Button>}
+      stats={stats && !stats.unavailable ? [
+        { icon: Car, label: 'Total Vehicles', value: (stats.total || 0).toLocaleString(), sub: 'Registered' },
+        { icon: Warehouse, label: 'Stored', value: stats.stored ?? 0, sub: 'In a garage' },
+        { icon: Lock, tone: stats.impounded ? 'warning' : 'accent', label: 'Impounded', value: stats.impounded ?? 0, sub: 'Held' },
+        { icon: AlertTriangle, tone: stats.stolen ? 'danger' : 'accent', label: 'Stolen', value: stats.stolen ?? 0, sub: 'Flagged stolen' },
+      ] : null}
+      filters={
         <SearchInput value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search plate, player or owner ID…" />
-      </div>
-      <FilterChips chips={chips} value={status} onChange={setStatus} className="mb-4" />
-
-      <Card className="overflow-hidden p-0">
-        <DataTable
-          columns={columns} rows={vehicles} loading={isLoading} error={isError} onRetry={refetch}
-          rowKey={(v) => v.plate} emptyIcon={Car} emptyTitle="No vehicles found" emptyMessage="No vehicles match your filters."
-        />
-        {total > 0 && <Pagination page={page} total={total} limit={limit} onPage={setPage} pageSizes={[25, 50, 100]} onLimit={setLimit} />}
-      </Card>
+      }
+      chips={{ chips, value: status, onChange: setStatus }}
+      table={{
+        columns, rows: vehicles, loading: isLoading, error: isError, onRetry: refetch,
+        rowKey: (v) => v.plate, emptyIcon: Car, emptyTitle: 'No vehicles found',
+        emptyMessage: 'No vehicles match your filters.',
+      }}
+      pagination={{ page, total, limit, onPage: setPage, onLimit: setLimit }}
+    >
 
       {/* Edit */}
       <Modal
@@ -182,6 +191,6 @@ export default function Vehicles() {
       />
 
       {invVehicle && <VehicleInventoryModal vehicle={invVehicle} onClose={() => setInvVehicle(null)} canEdit={canEdit} />}
-    </div>
+    </ListPage>
   )
 }

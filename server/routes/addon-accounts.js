@@ -8,6 +8,20 @@ const router = express.Router();
 // gate; individual routes layer their own write/role checks on top.
 router.use(authMiddleware, requirePage('jobs'));
 
+// GET /stats — headline figures for the page's metric row. Declared before
+// any parameterised route so 'stats' is never read as a path parameter.
+// Source: addon_account_data.
+router.get('/stats', authMiddleware, async (req, res) => {
+  try {
+    const [[r]] = await db.query(`SELECT COUNT(*) total, SUM(money) funds FROM addon_account_data`);
+    res.json({ total: Number(r.total)||0, funds: Number(r.funds)||0 });
+  } catch (err) {
+    // A schema this panel does not have is not an error worth failing on.
+    if (['ER_NO_SUCH_TABLE','ER_BAD_FIELD_ERROR','ER_BAD_DB_ERROR'].includes(err.code)) return res.json({ unavailable: true });
+    res.status(500).json({ error: err.message });
+  }
+});
+
 
 router.get('/', authMiddleware, async (req, res) => {
   const search = req.query.search?.trim() || '';

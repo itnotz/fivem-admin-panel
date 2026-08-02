@@ -8,6 +8,21 @@ const router = express.Router();
 // gate; individual routes layer their own write/role checks on top.
 router.use(authMiddleware, requirePage('housing'));
 
+// GET /stats — headline figures for the page's metric row. Declared before
+// any parameterised route so 'stats' is never read as a path parameter.
+// Source: housing_v3.
+router.get('/stats', authMiddleware, async (req, res) => {
+  try {
+    const [[r]] = await db.query(
+      `SELECT COUNT(*) total, SUM(ownerInfo IS NOT NULL AND ownerInfo NOT IN ('','null')) owned, SUM(JSON_UNQUOTE(JSON_EXTRACT(salesInfo,'$.forSale')) = 'true') for_sale FROM housing_v3`);
+    res.json({ total: Number(r.total)||0, owned: Number(r.owned)||0, forSale: Number(r.for_sale)||0 });
+  } catch (err) {
+    // A schema this panel does not have is not an error worth failing on.
+    if (['ER_NO_SUCH_TABLE','ER_BAD_FIELD_ERROR','ER_BAD_DB_ERROR'].includes(err.code)) return res.json({ unavailable: true });
+    res.status(500).json({ error: err.message });
+  }
+});
+
 
 function parseRows(allRows) {
   return allRows.map(r => {

@@ -8,6 +8,21 @@ const router = express.Router();
 // gate; individual routes layer their own write/role checks on top.
 router.use(authMiddleware, requirePage('flagged'));
 
+// GET /stats — headline figures for the page's metric row. Declared before
+// any parameterised route so 'stats' is never read as a path parameter.
+// Source: flagged_users.
+router.get('/stats', authMiddleware, async (req, res) => {
+  try {
+    const [[r]] = await db.query(
+      `SELECT COUNT(*) total, SUM(flagged IN (1,2)) active, SUM(admin_only=1) admin_only FROM flagged_users`);
+    res.json({ total: Number(r.total)||0, active: Number(r.active)||0, adminOnly: Number(r.admin_only)||0 });
+  } catch (err) {
+    // A schema this panel does not have is not an error worth failing on.
+    if (['ER_NO_SUCH_TABLE','ER_BAD_FIELD_ERROR','ER_BAD_DB_ERROR'].includes(err.code)) return res.json({ unavailable: true });
+    res.status(500).json({ error: err.message });
+  }
+});
+
 
 // license:abc123 → char1:abc123 for users table JOIN
 const LICENSE_TO_CHAR = `CONCAT('char1:', SUBSTRING(f.license, 9))`;

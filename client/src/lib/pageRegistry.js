@@ -31,7 +31,9 @@ export const DESTINATIONS = [
 
   // ── Players & Entities ──
   { key: 'players', path: '/players', label: 'Characters', desc: 'All registered characters', icon: Users, page: 'players', section: 'Players & Entities', dock: true, built: true, keywords: 'players users people' },
-  { key: 'player-outfits', path: '/players/outfits', label: 'Player Outfits', desc: 'Saved outfits', icon: Shirt, page: 'players', parent: 'players', built: true, keywords: 'clothing wardrobe' },
+  // Own permission key rather than inheriting `players`: read access to the
+  // character roster should not automatically hand over saved outfits.
+  { key: 'player-outfits', path: '/players/outfits', label: 'Player Outfits', desc: 'Saved outfits', icon: Shirt, page: 'player-outfits', parent: 'players', built: true, keywords: 'clothing wardrobe' },
   { key: 'flagged', path: '/flagged', label: 'Flagged Players', desc: 'Requires attention', icon: Flag, page: 'flagged', section: 'Players & Entities', dock: false, built: true, keywords: 'bans softban warnings' },
   { key: 'vehicles', path: '/vehicles', label: 'Owned Vehicles', desc: 'Vehicle registry', icon: Car, page: 'vehicles', section: 'Players & Entities', dock: true, built: true, keywords: 'cars plates garage' },
   { key: 'vehicle-catalog', path: '/vehicle-catalog', label: 'Vehicle Catalog', desc: 'Browse all models', icon: BookOpen, page: 'vehicle-catalog', section: 'Players & Entities', dock: false, built: true, keywords: 'models shop dealership' },

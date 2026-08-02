@@ -11,7 +11,7 @@ const CONFIG_PATH = path.join(__dirname, '../config/permissions.json');
 // the locked owner role can still reach it.
 // Keep in sync with the `page` values in client/src/lib/pageRegistry.js.
 const ALL_PAGES = [
-  'players', 'flagged', 'vehicles', 'vehicle-catalog', 'phones',
+  'players', 'player-outfits', 'flagged', 'vehicles', 'vehicle-catalog', 'phones',
   'inventory', 'jobs', 'housing', 'billing', 'content-audit', 'reports',
   'dossier', 'sits', 'staff-report', 'access-control', 'notifications',
   'logs', 'sql-browser', 'query-runner',

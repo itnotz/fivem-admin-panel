@@ -1,14 +1,15 @@
 import { HelpCircle } from 'lucide-react'
-import { useTour } from '../../providers/TourProvider.jsx'
+import { useTour, TOURS_ENABLED } from '../../providers/TourProvider.jsx'
 import { Tooltip } from '../ui/Tooltip.jsx'
 
 /**
  * Replays the guided tour for the current page, falling back to the welcome
- * tour when the page has none of its own.
+ * tour when the page has none of its own. Renders nothing while tours are
+ * switched off, rather than offering a button that does nothing.
  */
 export function TourButton() {
   const tour = useTour()
-  if (!tour) return null
+  if (!TOURS_ENABLED || !tour) return null
 
   const hasPageTour = tour.hasTourForPath()
 

@@ -8,6 +8,19 @@ import { useAuth } from './AuthProvider.jsx'
 const TourContext = createContext(null)
 export const useTour = () => useContext(TourContext)
 
+/**
+ * Master switch for guided tours.
+ *
+ * Turned off: the auto-run interrupted people on first visit to every page,
+ * and the per-browser localStorage flag was not a real off switch — a new
+ * signin got the tours again regardless.
+ *
+ * Everything is left in place rather than deleted: the step definitions in
+ * lib/tours.js and the data-tour anchors dotted through the components still
+ * work. Flip this back to true to bring it all back.
+ */
+export const TOURS_ENABLED = false
+
 const SEEN_KEY = 'panel.tours.seen'
 const ENABLED_KEY = 'panel.tours.enabled'
 
@@ -33,11 +46,15 @@ export function TourProvider({ children }) {
   const [tourKey, setTourKey] = useState(null)
   const [running, setRunning] = useState(false)
 
-  const [enabled, setEnabled] = useState(() => localStorage.getItem(ENABLED_KEY) !== 'false')
+  // The stored preference only matters while tours are switched on at all.
+  const [enabled, setEnabled] = useState(
+    () => TOURS_ENABLED && localStorage.getItem(ENABLED_KEY) !== 'false'
+  )
 
   const steps = useMemo(() => (tourKey && TOURS[tourKey]?.steps) || [], [tourKey])
 
   const start = useCallback((key) => {
+    if (!TOURS_ENABLED) return false
     const resolved = key || pathname
     if (!TOURS[resolved]) return false
     setTourKey(resolved)
@@ -104,9 +121,15 @@ export function TourProvider({ children }) {
     enabled,
     setEnabled: setEnabledPersisted,
     resetAll,
-    hasTourForPath: (p) => !!tourForPath(p || pathname),
+    hasTourForPath: (p) => TOURS_ENABLED && !!tourForPath(p || pathname),
     currentLabel: tourKey ? TOURS[tourKey]?.label : null,
   }), [start, stop, running, enabled, setEnabledPersisted, resetAll, pathname, tourKey])
+
+  // With tours off, skip Joyride entirely rather than mounting it with an
+  // empty step list — nothing then listens for scroll or measures the DOM.
+  if (!TOURS_ENABLED) {
+    return <TourContext.Provider value={value}>{children}</TourContext.Provider>
+  }
 
   return (
     <TourContext.Provider value={value}>

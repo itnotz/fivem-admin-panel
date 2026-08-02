@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   Copy, Ban, Trash2, Pencil, Check, X, Plus, Star, ChevronDown, MoreHorizontal,
   ExternalLink, Globe,
-  User, Package, Car, Home, Flag, Receipt, ScrollText, Fingerprint, History, Gavel,
+  User, Package, Car, Home, Flag, Receipt, ScrollText, Fingerprint, History,
   Wallet, Clock, Users, Activity, Landmark, Banknote, FileText, ShieldCheck,
 } from 'lucide-react'
 import api, { errMsg } from '../lib/api.js'
@@ -86,7 +86,6 @@ export default function PlayerProfile() {
     { key: 'vehicles', label: 'Vehicles', icon: Car, count: sm.vehicleCount },
     { key: 'properties', label: 'Properties', icon: Home, count: sm.propertyCount },
     { key: 'financials', label: 'Financials', icon: Receipt },
-    { key: 'history', label: 'History', icon: History, count: flags.length || undefined },
     { key: 'connections', label: 'Connections', icon: Fingerprint },
     { key: 'auditlog', label: 'Audit Log', icon: ScrollText },
   ]
@@ -182,7 +181,6 @@ export default function PlayerProfile() {
       {tab === 'vehicles' && <VehiclesTab q={fq(vehicles)} canEdit={canEdit} canDelete={canDelete} id={id} onSaved={() => qc.invalidateQueries({ queryKey: ['player', id, 'vehicles'] })} />}
       {tab === 'properties' && <PropertiesTab q={fq(houses)} />}
       {tab === 'financials' && <TransactionsTab q={fq(txns)} canEdit={canEdit} id={id} onSaved={() => qc.invalidateQueries({ queryKey: ['player', id, 'transactions'] })} />}
-      {tab === 'history' && <FlagsTab flags={matchRows(flags, tabSearch)} canDelete={canDelete} onSaved={invalidate} />}
       {tab === 'connections' && <ConnectionsTab q={fq(idents)} copy={copy} playerIds={sm.playerIdentifiers} />}
       {tab === 'auditlog' && <AuditTab q={fq(audit)} />}
 
@@ -252,6 +250,8 @@ function FinanceDonut({ accounts, netWorth }) {
 
 /* ── Overview ── */
 function OverviewTab({ p, accounts, netWorth, sm, id, canEdit, onSaved, editMode, setEditMode, vehiclesQ, housesQ, flags, setTab }) {
+  // Flags now live on the Flagged Players page rather than a tab here.
+  const navigate = useNavigate()
   const toast = useToast()
   const [charForm, setCharForm] = useState({})
   const [moneyForm, setMoneyForm] = useState({})
@@ -484,7 +484,7 @@ function OverviewTab({ p, accounts, netWorth, sm, id, canEdit, onSaved, editMode
         </Card>
 
         <Card className="p-0">
-          <CardHeader icon={FileText} title="Notes & Admin Flags" aside={<button onClick={() => setTab('history')} className="text-[12px] font-medium text-accent hover:underline">View All</button>} />
+          <CardHeader icon={FileText} title="Notes & Admin Flags" aside={<button onClick={() => navigate('/flagged')} className="text-[12px] font-medium text-accent hover:underline">View All</button>} />
           <CardBody className="p-0">
             {!flags.length ? <div className="px-5 py-6 text-center text-[13px] text-ink-3">No notes or flags on record.</div>
               : flags.slice(0, 3).map((f, i) => (
@@ -497,7 +497,7 @@ function OverviewTab({ p, accounts, netWorth, sm, id, canEdit, onSaved, editMode
                 </div>
               ))}
             <div className="px-5 py-3 border-t border-line">
-              <Button variant="secondary" size="sm" className="w-full justify-center" onClick={() => toast.success('Notes aren’t wired to a backend yet — manage flags from the History tab.')}>
+              <Button variant="secondary" size="sm" className="w-full justify-center" onClick={() => toast.success('Notes aren’t wired to a backend yet — manage flags on the Flagged Players page.')}>
                 <Plus className="size-4" /> Add Note
               </Button>
             </div>
@@ -574,29 +574,6 @@ function PropertiesTab({ q }) {
     <Card className="p-0 overflow-hidden">
       <CardHeader icon={Home} title="Properties" subtitle="Owned housing & assets" />
       <DataTable columns={houseCols} rows={q.data || []} loading={q.isLoading} error={q.isError} onRetry={q.refetch} rowKey={(r, i) => r.houseId ?? i} emptyIcon={Home} emptyTitle="No properties" />
-    </Card>
-  )
-}
-
-/* ── Flags / History ── */
-function FlagsTab({ flags, canDelete, onSaved }) {
-  const toast = useToast()
-  const [delT, setDelT] = useState(null)
-  const delMut = useMutation({ mutationFn: (fid) => api.delete(`/flagged/${fid}`), onSuccess: () => { onSaved(); toast.success('Flag removed'); setDelT(null) }, onError: (e) => toast.error(errMsg(e)) })
-  const STATUS = { 1: ['Flagged', 'danger'], 2: ['Soft Ban', 'warning'], 0: ['Disabled', 'neutral'] }
-  const cols = [
-    { key: 'status', header: 'Status', width: 100, render: (f) => { const s = STATUS[f.flagged] || STATUS[0]; return <Badge tone={s[1]}>{s[0]}</Badge> } },
-    { key: 'reason', header: 'Reason', render: (f) => <span className="text-ink">{f.reason}</span> },
-    { key: 'admin', header: 'Admin Only', width: 100, render: (f) => f.admin_only ? <Badge tone="neutral">Yes</Badge> : <span className="text-ink-3">—</span> },
-    { key: 'by', header: 'Added By', width: 150, cellClass: 'text-ink-2 text-[12px]', render: (f) => f.added_by_name || '—' },
-    { key: 'date', header: 'Date', width: 160, cellClass: 'text-ink-3 text-[12px]', render: (f) => dateTime(f.timestamp) },
-    (canDelete) && { key: 'a', header: '', width: 56, align: 'right', render: (f) => <RowActions><IconButton size="sm" variant="ghost" className="hover:text-danger hover:bg-danger-soft" onClick={() => setDelT(f)} aria-label="Remove"><Trash2 className="size-4" /></IconButton></RowActions> },
-  ].filter(Boolean)
-  return (
-    <Card className="p-0 overflow-hidden">
-      <CardHeader icon={Gavel} title="History" subtitle="Flags & soft-bans on this character" />
-      <DataTable columns={cols} rows={flags} rowKey={(f, i) => f.id ?? i} emptyIcon={Gavel} emptyTitle="Clean record" emptyMessage="No flags on record." />
-      <ConfirmDialog open={!!delT} onOpenChange={(v) => !v && setDelT(null)} title="Remove Flag" message="Remove this flag?" confirmLabel="Remove" busy={delMut.isPending} onConfirm={() => delMut.mutate(delT.id)} />
     </Card>
   )
 }

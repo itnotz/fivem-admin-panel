@@ -35,7 +35,11 @@ app.use(helmet({
       defaultSrc: ["'self'"],
       scriptSrc: ["'self'"],
       styleSrc: ["'self'", "'unsafe-inline'"],
-      imgSrc: ["'self'", 'data:', 'blob:'],
+      // flagcdn serves the country flags on the player profile's Account &
+      // Connections card. Without it the CSP blocks the request and the flag
+      // renders as a broken image. Emoji flags are not a substitute — Windows
+      // does not render regional-indicator pairs as flags.
+      imgSrc: ["'self'", 'data:', 'blob:', 'https://flagcdn.com'],
       fontSrc: ["'self'", 'data:'],
       connectSrc: ["'self'"],
       objectSrc: ["'none'"],

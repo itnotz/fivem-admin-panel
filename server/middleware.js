@@ -36,6 +36,35 @@ function requirePage(page) {
 }
 
 /**
+ * May this role *write* to `page`?
+ *
+ * `canEdit` is global, which cannot express "read characters, but write
+ * flags" — granting canEdit to let a moderator manage flags would also unlock
+ * character editing. `pagesWrite` is the per-page answer.
+ *
+ * Roles predating pagesWrite fall back to the old behaviour (global canEdit
+ * plus read access to the page), so existing definitions keep working.
+ */
+function hasPageWrite(roleName, page) {
+  const role = loadPermsSync()[roleName];
+  if (!role) return false;
+  if (role.locked) return true;
+  if (!hasPage(roleName, page)) return false;
+  if (Array.isArray(role.pagesWrite)) {
+    const accepted = PAGE_ALIASES[page] || [page];
+    return accepted.some(p => role.pagesWrite.includes(p));
+  }
+  return role.canEdit === true;
+}
+
+function requirePageWrite(page) {
+  return (req, res, next) => {
+    if (hasPageWrite(req.user?.role, page)) return next();
+    res.status(403).json({ error: 'You do not have write access to this page' });
+  };
+}
+
+/**
  * Capability check — the fine-grained flags in permissions.json
  * (canViewIPs, canViewSensitive, canExport, canRunWriteSQL …) that sit
  * alongside the coarse `pages` list.
@@ -197,5 +226,6 @@ const managementOrAdmin = adminOrManagement;
 
 module.exports = {
   authMiddleware, adminOnly, adminOrManagement, managementOnly, managementOrAdmin,
-  requirePage, hasPage, hasCapability, requireCapability, auditLog, logDirect,
+  requirePage, hasPage, hasPageWrite, requirePageWrite,
+  hasCapability, requireCapability, auditLog, logDirect,
 };

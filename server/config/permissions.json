@@ -139,11 +139,14 @@
     "label": "Moderator",
     "locked": false,
     "pages": [
-      "flagged",
-      "reports"
+      "players",
+      "flagged"
     ],
-    "canEdit": true,
-    "canDelete": true,
+    "pagesWrite": [
+      "flagged"
+    ],
+    "canEdit": false,
+    "canDelete": false,
     "color": "#c19f25",
     "order": 5
   }

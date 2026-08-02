@@ -18,13 +18,33 @@ export function usePermissions() {
 
   const roleDef = (perms && user?.role && perms[user.role]) || null
   const isLocked = !!roleDef?.locked
+  const pages = roleDef?.pages || []
+  const pagesWrite = roleDef?.pagesWrite
+
+  /**
+   * May this role write to `page`?
+   *
+   * Mirrors hasPageWrite in server/middleware.js. `canEdit` is global and
+   * cannot express "read characters, write flags", so a role may carry a
+   * pagesWrite list instead. Roles without one fall back to global canEdit,
+   * keeping older definitions working unchanged.
+   */
+  const canWritePage = (page) => {
+    if (isLocked) return true
+    if (!pages.includes(page)) return false
+    if (Array.isArray(pagesWrite)) return pagesWrite.includes(page)
+    return !!roleDef?.canEdit
+  }
+
   return {
     perms,
     roleDef,
     isLocked,
     canEdit: isLocked || !!roleDef?.canEdit,
     canDelete: isLocked || !!roleDef?.canDelete,
-    pages: roleDef?.pages || [],
+    canWritePage,
+    pages,
+    pagesWrite: pagesWrite || null,
     // perms is "ready" once we have data OR there's no user to gate.
     isReady: !isAuthed || perms !== undefined,
     isLoading,

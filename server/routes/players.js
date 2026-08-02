@@ -1,8 +1,13 @@
 const express = require('express');
 const db = require('../db');
-const { authMiddleware, adminOrManagement } = require('../middleware');
+const { authMiddleware, adminOrManagement, requirePage } = require('../middleware');
 
 const router = express.Router();
+// Every route in this router requires read access to the `players` page.
+// Applied at the router level so a new endpoint cannot be added without a
+// gate; individual routes layer their own write/role checks on top.
+router.use(authMiddleware, requirePage('players'));
+
 
 // GET /api/players/stats
 router.get('/stats', authMiddleware, async (req, res) => {
@@ -400,7 +405,7 @@ router.put('/:identifier/character', authMiddleware, adminOrManagement, async (r
 });
 
 // PATCH /api/players/:identifier/vehicles/:plate/fav — toggle favourite
-router.patch('/:identifier/vehicles/:plate/fav', authMiddleware, async (req, res) => {
+router.patch('/:identifier/vehicles/:plate/fav', authMiddleware, adminOrManagement, async (req, res) => {
   const { plate } = req.params;
   try {
     const [[row]] = await db.query('SELECT fav FROM owned_vehicles WHERE plate = ?', [plate]);
@@ -754,7 +759,7 @@ router.get('/:identifier/transactions', authMiddleware, async (req, res) => {
 });
 
 // POST /api/players/:identifier/transactions - create invoice
-router.post('/:identifier/transactions', authMiddleware, async (req, res) => {
+router.post('/:identifier/transactions', authMiddleware, adminOrManagement, async (req, res) => {
   const { identifier } = req.params;
   const { sender_label, recipient_label, summary, amount, status = 'pending' } = req.body;
   try {
@@ -768,7 +773,7 @@ router.post('/:identifier/transactions', authMiddleware, async (req, res) => {
 });
 
 // PUT /api/players/:identifier/transactions/:id - update invoice
-router.put('/:identifier/transactions/:id', authMiddleware, async (req, res) => {
+router.put('/:identifier/transactions/:id', authMiddleware, adminOrManagement, async (req, res) => {
   const { id } = req.params;
   const { sender_label, recipient_label, summary, amount, status } = req.body;
   try {
@@ -781,7 +786,7 @@ router.put('/:identifier/transactions/:id', authMiddleware, async (req, res) => 
 });
 
 // DELETE /api/players/:identifier/transactions/:id - delete invoice
-router.delete('/:identifier/transactions/:id', authMiddleware, async (req, res) => {
+router.delete('/:identifier/transactions/:id', authMiddleware, adminOrManagement, async (req, res) => {
   const { id } = req.params;
   try {
     await db.query(`DELETE FROM vivum_invoices WHERE id=?`, [id]);

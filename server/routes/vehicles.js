@@ -1,8 +1,13 @@
 const express = require('express');
 const db = require('../db');
-const { authMiddleware, adminOrManagement } = require('../middleware');
+const { authMiddleware, adminOrManagement, requirePage } = require('../middleware');
 
 const router = express.Router();
+// Every route in this router requires read access to the `vehicles` page.
+// Applied at the router level so a new endpoint cannot be added without a
+// gate; individual routes layer their own write/role checks on top.
+router.use(authMiddleware, requirePage('vehicles'));
+
 
 function parseVehicle(v) {
   return {

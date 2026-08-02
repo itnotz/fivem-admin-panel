@@ -1,10 +1,18 @@
 const express = require('express');
 const db = require('../db');
-const { authMiddleware } = require('../middleware');
+const { authMiddleware, requirePage } = require('../middleware');
 const router = express.Router();
 
+// These legacy endpoints expose server-wide counts, report widgets and a
+// global entity search. They predate the permission model and were reachable
+// by anyone with a login; gate them on `players`, which is the lowest page
+// that already implies "may see character data".
+// The role-aware staffing view lives in routes/staff-dashboard.js and scopes
+// itself, so it is deliberately not gated here.
+const dashOnly = requirePage('players');
+
 // GET /api/dashboard/summary
-router.get('/summary', authMiddleware, async (req, res) => {
+router.get('/summary', authMiddleware, dashOnly, async (req, res) => {
   try {
     // Core counts — run in parallel
     const [
@@ -176,7 +184,7 @@ router.get('/summary', authMiddleware, async (req, res) => {
 });
 
 // GET /api/dashboard/report-widgets
-router.get('/report-widgets', authMiddleware, async (req, res) => {
+router.get('/report-widgets', authMiddleware, dashOnly, async (req, res) => {
   try {
     const [[counts]] = await db.query(`
       SELECT
@@ -258,7 +266,7 @@ router.get('/report-widgets', authMiddleware, async (req, res) => {
 });
 
 // GET /api/dashboard/search?q=
-router.get('/search', authMiddleware, async (req, res) => {
+router.get('/search', authMiddleware, dashOnly, async (req, res) => {
   const q = (req.query.q || '').trim();
   if (q.length < 2) return res.json({ players: [], vehicles: [], phones: [], houses: [] });
 

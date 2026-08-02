@@ -357,13 +357,23 @@ export default function Dashboard() {
       {(canSeeWorld || has('health')) && (
         <>
           <SectionTitle icon={Database} title="Server" sub="Population and database integrity" />
+          {/* Each tile links to a page, so only show the ones this role can
+              actually open — otherwise clicking bounces them straight back. */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
-            {canSeeWorld && <>
-              <StatCard icon={Users} tone="accent" value={num(c.players)} label="Characters" onClick={() => navigate('/players')} />
-              <StatCard icon={Car} tone="accent" value={num(c.vehicles)} label="Vehicles" onClick={() => navigate('/vehicles')} />
-              <StatCard icon={Home} tone="accent" value={num(c.houses)} label="Properties" onClick={() => navigate('/housing')} />
-              <StatCard icon={Smartphone} tone="accent" value={num(c.phones)} label="Phones" onClick={() => navigate('/phones')} />
-            </>}
+            {[
+              { page: 'players', icon: Users, value: c.players, label: 'Characters', route: '/players' },
+              { page: 'vehicles', icon: Car, value: c.vehicles, label: 'Vehicles', route: '/vehicles' },
+              { page: 'housing', icon: Home, value: c.houses, label: 'Properties', route: '/housing' },
+              { page: 'phones', icon: Smartphone, value: c.phones, label: 'Phones', route: '/phones' },
+            ]
+              .filter((t) => isLocked || pages.includes(t.page))
+              .map((t) => (
+                <StatCard
+                  key={t.page} icon={t.icon} tone="accent"
+                  value={num(t.value)} label={t.label}
+                  onClick={() => navigate(t.route)}
+                />
+              ))}
           </div>
 
           {has('health') && health.length > 0 && (

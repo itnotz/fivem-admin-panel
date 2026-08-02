@@ -260,10 +260,18 @@ router.get('/:identifier', authMiddleware, canAccess, async (req, res) => {
     `, allIdentifiers);
 
     // housing_v3 keeps most detail inside JSON blobs; the flat `name`/`price`
-    // columns this originally assumed don't exist on every install.
+    // columns this originally assumed don't exist on every install. Prefer the
+    // street address out of houseInfo, since a raw houseId reads as an
+    // internal key rather than a place.
     const houseLabel = await pickColumn('housing_v3', ['name', 'houseId', 'house']);
     const properties = houseLabel ? await safeQuery(`
-      SELECT \`${houseLabel}\` AS name,
+      SELECT COALESCE(
+               NULLIF(TRIM(CONCAT(
+                 COALESCE(JSON_UNQUOTE(JSON_EXTRACT(houseInfo, '$.houseNumber')), ''), ' ',
+                 COALESCE(JSON_UNQUOTE(JSON_EXTRACT(houseInfo, '$.streetName')), '')
+               )), ''),
+               \`${houseLabel}\`
+             ) AS name,
              COALESCE(
                JSON_UNQUOTE(JSON_EXTRACT(salesInfo, '$.price')),
                JSON_UNQUOTE(JSON_EXTRACT(houseInfo, '$.price'))

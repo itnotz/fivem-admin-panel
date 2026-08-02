@@ -1,6 +1,6 @@
 const express = require('express');
 const db = require('../db');
-const { authMiddleware, adminOrManagement, requirePage } = require('../middleware');
+const { authMiddleware, requirePage, requirePageWrite, requireAction } = require('../middleware');
 
 const router = express.Router();
 // Every route in this router requires read access to the `inventory` page.
@@ -68,7 +68,7 @@ router.get('/items', authMiddleware, async (req, res) => {
 });
 
 // PUT /api/inventory/items — save full item list for one inventory (bulk)
-router.put('/items', authMiddleware, adminOrManagement, async (req, res) => {
+router.put('/items', authMiddleware, requireAction('item.edit'), async (req, res) => {
   const { owner, name, items } = req.body;
   if (!owner || !name) return res.status(400).json({ error: 'owner and name are required' });
   if (!Array.isArray(items)) return res.status(400).json({ error: 'items must be an array' });
@@ -94,7 +94,7 @@ router.put('/items', authMiddleware, adminOrManagement, async (req, res) => {
 });
 
 // PATCH /api/inventory/owner — change owner and/or name of an inventory row
-router.patch('/owner', authMiddleware, adminOrManagement, async (req, res) => {
+router.patch('/owner', authMiddleware, requireAction('item.edit'), async (req, res) => {
   const { owner, name, newOwner, newName } = req.body;
   if (!owner || !name) return res.status(400).json({ error: 'owner and name are required' });
   const targetOwner = newOwner || owner;
@@ -116,7 +116,7 @@ router.patch('/owner', authMiddleware, adminOrManagement, async (req, res) => {
 });
 
 // DELETE /api/inventory — delete an entire inventory row
-router.delete('/', authMiddleware, adminOrManagement, async (req, res) => {
+router.delete('/', authMiddleware, requireAction('item.edit'), async (req, res) => {
   const { owner, name } = req.query;
   if (!owner || !name) return res.status(400).json({ error: 'owner and name are required' });
   try {

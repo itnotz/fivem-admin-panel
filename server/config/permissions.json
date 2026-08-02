@@ -1,56 +1,135 @@
 {
-  "admin": {
+  "moderator": {
+    "label": "Moderator",
+    "locked": false,
+    "order": 5,
+    "color": "#c19f25",
+    "pages": ["players", "flagged"],
+    "pagesWrite": ["flagged"],
+    "actions": ["flag.add", "flag.edit"],
+    "canEdit": false,
+    "canDelete": false
+  },
+  "senior_moderator": {
+    "label": "Senior Moderator",
+    "locked": false,
+    "order": 4,
+    "color": "#a98523",
     "pages": [
-      "players",
-      "player-outfits",
-      "flagged",
-      "vehicles",
-      "inventory",
-      "jobs",
-      "housing",
-      "billing",
-      "vehicle-catalog",
-      "phones",
-      "content-audit",
-      "reports",
-      "dossier",
-      "sits"
+      "players", "player-outfits", "flagged", "vehicles", "inventory", "jobs",
+      "housing", "billing", "phones", "vehicle-catalog", "content-audit",
+      "reports", "dossier", "sits"
+    ],
+    "pagesWrite": ["flagged", "players", "inventory"],
+    "actions": [
+      "flag.add", "flag.edit",
+      "character.edit", "character.job", "character.address",
+      "character.inventory", "character.disable",
+      "item.edit"
+    ],
+    "canEdit": true,
+    "canDelete": false
+  },
+  "admin": {
+    "label": "Administrator",
+    "locked": false,
+    "order": 3,
+    "color": "#e43b11",
+    "pages": [
+      "players", "player-outfits", "flagged", "vehicles", "inventory", "jobs",
+      "housing", "billing", "vehicle-catalog", "phones", "content-audit",
+      "reports", "dossier", "sits"
+    ],
+    "pagesWrite": [
+      "flagged", "players", "player-outfits", "inventory", "vehicles",
+      "vehicle-catalog", "phones", "housing", "billing", "jobs", "sits"
+    ],
+    "actions": [
+      "flag.add", "flag.edit", "flag.remove",
+      "character.edit", "character.job", "character.address",
+      "character.inventory", "character.vehicles", "character.transactions",
+      "character.disable", "character.money",
+      "vehicle.edit", "vehicle.add", "vehicle.delete",
+      "phone.edit", "phone.delete",
+      "housing.edit", "housing.delete",
+      "billing.edit", "billing.delete",
+      "job.edit", "job.create",
+      "catalog.edit", "outfit.edit", "item.edit",
+      "sit.viewAll", "sit.editOthers"
+    ],
+    "canEdit": true,
+    "canDelete": true
+  },
+  "lead_developer": {
+    "label": "Lead Developer",
+    "locked": false,
+    "order": 2,
+    "color": "#6ce47a",
+    "pages": [
+      "players", "player-outfits", "flagged", "vehicles", "inventory", "jobs",
+      "housing", "billing", "content-audit", "sql-browser", "vehicle-catalog",
+      "phones", "query-runner", "reports", "dossier", "sits"
+    ],
+    "pagesWrite": [
+      "flagged", "players", "player-outfits", "inventory", "vehicles",
+      "vehicle-catalog", "phones", "housing", "billing", "jobs", "sits",
+      "content-audit", "sql-browser", "query-runner"
+    ],
+    "actions": [
+      "flag.add", "flag.edit", "flag.remove",
+      "character.edit", "character.job", "character.address",
+      "character.inventory", "character.vehicles", "character.transactions",
+      "character.disable", "character.money",
+      "vehicle.edit", "vehicle.add", "vehicle.delete",
+      "phone.edit", "phone.delete",
+      "housing.edit", "housing.delete",
+      "billing.edit", "billing.delete",
+      "job.edit", "job.create", "job.delete",
+      "catalog.edit", "outfit.edit", "item.edit",
+      "sit.viewAll", "sit.editOthers",
+      "db.rowEdit", "db.queryWrite"
     ],
     "canEdit": true,
     "canDelete": true,
-    "label": "Administrator",
-    "color": "#e43b11",
-    "order": 3
+    "canRunSavedQueries": true,
+    "canRunCustomSQL": true,
+    "canRunWriteSQL": true,
+    "canExport": true
   },
   "management": {
+    "label": "Management",
+    "locked": false,
+    "order": 1,
+    "color": "#dc2626",
     "pages": [
-      "players",
-      "player-outfits",
-      "flagged",
-      "vehicles",
-      "inventory",
-      "jobs",
-      "housing",
-      "billing",
-      "staff",
-      "notifications",
-      "logs",
-      "content-audit",
-      "sql-browser",
-      "permissions",
-      "phones",
-      "vehicle-catalog",
-      "query-runner",
-      "reports",
-      "dossier",
-      "sits",
-      "staff-report"
+      "players", "player-outfits", "flagged", "vehicles", "inventory", "jobs",
+      "housing", "billing", "access-control", "notifications", "logs",
+      "content-audit", "sql-browser", "phones", "vehicle-catalog",
+      "query-runner", "reports", "dossier", "sits", "staff-report"
+    ],
+    "pagesWrite": [
+      "players", "player-outfits", "flagged", "vehicles", "inventory", "jobs",
+      "housing", "billing", "access-control", "notifications", "logs",
+      "content-audit", "sql-browser", "phones", "vehicle-catalog",
+      "query-runner", "reports", "dossier", "sits", "staff-report"
+    ],
+    "actions": [
+      "flag.add", "flag.edit", "flag.remove",
+      "character.edit", "character.job", "character.address",
+      "character.inventory", "character.vehicles", "character.transactions",
+      "character.disable", "character.money", "character.group", "character.delete",
+      "vehicle.edit", "vehicle.add", "vehicle.delete",
+      "phone.edit", "phone.delete",
+      "housing.edit", "housing.delete",
+      "billing.edit", "billing.delete",
+      "job.edit", "job.create", "job.delete",
+      "catalog.edit", "outfit.edit", "item.edit",
+      "sit.viewAll", "sit.editOthers", "kpi.upload",
+      "staff.manage", "role.manage",
+      "db.rowEdit", "db.queryWrite"
     ],
     "canEdit": true,
     "canDelete": true,
-    "label": "Management",
-    "color": "#dc2626",
-    "order": 1,
     "canRunSavedQueries": true,
     "canRunCustomSQL": true,
     "canRunWriteSQL": true,
@@ -59,100 +138,18 @@
     "canViewIPs": true,
     "canViewSensitive": true
   },
-  "senior_moderator": {
-    "label": "Senior Moderator",
-    "locked": false,
-    "pages": [
-      "players",
-      "player-outfits",
-      "flagged",
-      "vehicles",
-      "inventory",
-      "jobs",
-      "housing",
-      "billing",
-      "phones",
-      "vehicle-catalog",
-      "content-audit",
-      "reports",
-      "dossier",
-      "sits"
-    ],
-    "canEdit": false,
-    "canDelete": false,
-    "color": "#a98523",
-    "order": 4
-  },
-  "lead_developer": {
-    "label": "Lead Developer",
-    "locked": false,
-    "pages": [
-      "players",
-      "player-outfits",
-      "flagged",
-      "vehicles",
-      "inventory",
-      "jobs",
-      "housing",
-      "billing",
-      "audit",
-      "content-audit",
-      "sql-browser",
-      "vehicle-catalog",
-      "phones",
-      "query-runner",
-      "reports",
-      "dossier"
-    ],
-    "canEdit": true,
-    "canDelete": true,
-    "color": "#6ce47a",
-    "order": 2,
-    "canRunSavedQueries": true,
-    "canRunCustomSQL": true,
-    "canRunWriteSQL": true,
-    "canExport": true
-  },
   "owner": {
     "label": "Owner",
     "locked": true,
+    "order": 0,
+    "color": "#2596be",
     "pages": [
-      "players",
-      "player-outfits",
-      "flagged",
-      "vehicles",
-      "inventory",
-      "jobs",
-      "housing",
-      "billing",
-      "staff",
-      "permissions",
-      "notifications",
-      "logs",
-      "sql-browser",
-      "reports",
-      "dossier",
-      "sits",
-      "staff-report"
+      "players", "player-outfits", "flagged", "vehicles", "inventory", "jobs",
+      "housing", "billing", "access-control", "notifications", "logs",
+      "sql-browser", "query-runner", "content-audit", "phones",
+      "vehicle-catalog", "reports", "dossier", "sits", "staff-report"
     ],
     "canEdit": true,
-    "canDelete": true,
-    "color": "#2596be",
-    "order": 0
-  },
-  "moderator": {
-    "label": "Moderator",
-    "locked": false,
-    "pages": [
-      "players",
-      "flagged"
-    ],
-    "pagesWrite": [
-      "flagged"
-    ],
-    "canEdit": false,
-    "canDelete": false,
-    "color": "#c19f25",
-    "order": 5
+    "canDelete": true
   }
 }

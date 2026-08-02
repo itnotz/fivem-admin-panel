@@ -1,6 +1,6 @@
 const express = require('express');
 const db = require('../db');
-const { authMiddleware, requirePage, requirePageWrite, requireCapability } = require('../middleware');
+const { authMiddleware, requirePage, requirePageWrite, requireCapability, requireAction } = require('../middleware');
 
 const router = express.Router();
 // Every route in this router requires read access to the `flagged` page.
@@ -47,7 +47,7 @@ router.get('/', authMiddleware, async (req, res) => {
 // POST /api/flagged — add a flag
 // Writing flags is gated per-page rather than by the global canEdit flag, so a
 // role can be read-only on characters while still managing the watchlist.
-router.post('/', authMiddleware, requirePageWrite('flagged'), async (req, res) => {
+router.post('/', authMiddleware, requireAction('flag.add'), async (req, res) => {
   const { license, reason, admin_only = 0 } = req.body;
   if (!license || !reason) return res.status(400).json({ error: 'license and reason are required' });
   try {
@@ -63,7 +63,7 @@ router.post('/', authMiddleware, requirePageWrite('flagged'), async (req, res) =
 });
 
 // PUT /api/flagged/:id — edit a flag (all columns)
-router.put('/:id', authMiddleware, requirePageWrite('flagged'), async (req, res) => {
+router.put('/:id', authMiddleware, requireAction('flag.edit'), async (req, res) => {
   const { license, reason, flagged, admin_only, added_by, notify } = req.body;
   try {
     const [[existing]] = await db.query('SELECT license, added_by, notify FROM flagged_users WHERE id = ?', [req.params.id]);
@@ -88,7 +88,7 @@ router.put('/:id', authMiddleware, requirePageWrite('flagged'), async (req, res)
 
 // DELETE /api/flagged/:id — remove a flag
 // Removing a flag is destructive, so it stays on canDelete rather than write.
-router.delete('/:id', authMiddleware, requirePageWrite('flagged'), requireCapability('canDelete'), async (req, res) => {
+router.delete('/:id', authMiddleware, requireAction('flag.remove'), async (req, res) => {
   try {
     await db.query('DELETE FROM flagged_users WHERE id=?', [req.params.id]);
     res.json({ success: true });

@@ -1,6 +1,6 @@
 const express = require('express');
 const db = require('../db');
-const { authMiddleware, adminOrManagement, requirePage } = require('../middleware');
+const { authMiddleware, requirePage, requirePageWrite, requireAction } = require('../middleware');
 
 const router = express.Router();
 // Every route in this router requires read access to the `billing` page.
@@ -87,7 +87,7 @@ router.get('/', authMiddleware, async (req, res) => {
 });
 
 // PUT /api/billing/billing/:id
-router.put('/billing/:id', authMiddleware, adminOrManagement, async (req, res) => {
+router.put('/billing/:id', authMiddleware, requireAction('billing.edit'), async (req, res) => {
   const { identifier, sender, label, amount, paid, paid_at, target_type, target, date } = req.body;
   try {
     await db.query(
@@ -101,7 +101,7 @@ router.put('/billing/:id', authMiddleware, adminOrManagement, async (req, res) =
 });
 
 // PUT /api/billing/invoice/:id
-router.put('/invoice/:id', authMiddleware, adminOrManagement, async (req, res) => {
+router.put('/invoice/:id', authMiddleware, requireAction('billing.edit'), async (req, res) => {
   const { status, sender, sender_partner, recipient, amount, summary, payments_num, payments_period, current_payment, sender_label, recipient_label, timestamp } = req.body;
   try {
     await db.query(
@@ -129,7 +129,7 @@ router.put('/invoice/:id', authMiddleware, adminOrManagement, async (req, res) =
 });
 
 // DELETE /api/billing/billing/:id
-router.delete('/billing/:id', authMiddleware, adminOrManagement, async (req, res) => {
+router.delete('/billing/:id', authMiddleware, requireAction('billing.delete'), async (req, res) => {
   try {
     await db.query('DELETE FROM billing WHERE id=?', [req.params.id]);
     res.json({ success: true });
@@ -139,7 +139,7 @@ router.delete('/billing/:id', authMiddleware, adminOrManagement, async (req, res
 });
 
 // DELETE /api/billing/invoice/:id
-router.delete('/invoice/:id', authMiddleware, adminOrManagement, async (req, res) => {
+router.delete('/invoice/:id', authMiddleware, requireAction('billing.delete'), async (req, res) => {
   try {
     await db.query('DELETE FROM vivum_invoices WHERE id=?', [req.params.id]);
     res.json({ success: true });

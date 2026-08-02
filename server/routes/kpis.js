@@ -1,6 +1,6 @@
 const express = require('express');
 const db = require('../db');
-const { authMiddleware, hasPage, requirePage } = require('../middleware');
+const { authMiddleware, requirePage, hasPage } = require('../middleware');
 const { listUsers } = require('../users');
 const { directionFor, meetsTarget, progressPercent, listMetrics } = require('../lib/kpi-metrics');
 

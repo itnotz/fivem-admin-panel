@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const db = require('./db');
 const { findById } = require('./users');
+const { actionDef } = require('./config/actions');
 require('dotenv').config();
 
 const PERMS_PATH = path.join(__dirname, 'config/permissions.json');
@@ -61,6 +62,43 @@ function requirePageWrite(page) {
   return (req, res, next) => {
     if (hasPageWrite(req.user?.role, page)) return next();
     res.status(403).json({ error: 'You do not have write access to this page' });
+  };
+}
+
+/**
+ * May this role perform a specific action?
+ *
+ * The finest of the three tiers. A role that carries an `actions` list is
+ * governed by it — the Access Control panel writes the complete set of enabled
+ * toggles, so a key that is absent is switched off. A role with no list falls
+ * back to coarse page-write access, which is what every role did before
+ * actions existed.
+ *
+ * An action is always additionally bounded by its page: granting
+ * `character.money` to a role that cannot write to `players` does nothing, so
+ * a stale toggle can never widen access on its own.
+ */
+function hasAction(roleName, actionKey) {
+  const role = loadPermsSync()[roleName];
+  if (!role) return false;
+  if (role.locked) return true;
+
+  const def = actionDef(actionKey);
+  // Unknown key: fail closed rather than silently allowing a typo'd guard.
+  if (!def) return false;
+  if (!hasPageWrite(roleName, def.page)) return false;
+
+  if (Array.isArray(role.actions)) return role.actions.includes(actionKey);
+  return true; // no fine-grained list — page-write already said yes
+}
+
+function requireAction(actionKey) {
+  return (req, res, next) => {
+    if (hasAction(req.user?.role, actionKey)) return next();
+    const def = actionDef(actionKey);
+    res.status(403).json({
+      error: def ? `Your role cannot ${def.label.toLowerCase()}` : 'Insufficient permissions',
+    });
   };
 }
 
@@ -227,5 +265,6 @@ const managementOrAdmin = adminOrManagement;
 module.exports = {
   authMiddleware, adminOnly, adminOrManagement, managementOnly, managementOrAdmin,
   requirePage, hasPage, hasPageWrite, requirePageWrite,
-  hasCapability, requireCapability, auditLog, logDirect,
+  hasAction, requireAction, hasCapability, requireCapability,
+  auditLog, logDirect,
 };

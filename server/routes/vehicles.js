@@ -88,7 +88,7 @@ router.get('/:plate/inventory', authMiddleware, async (req, res) => {
 });
 
 // POST /api/vehicles/:plate/inventory/:type/item
-router.post('/:plate/inventory/:type/item', authMiddleware, requirePageWrite('vehicles'), async (req, res) => {
+router.post('/:plate/inventory/:type/item', authMiddleware, requireAction('vehicle.storage'), async (req, res) => {
   const { plate, type } = req.params;
   if (type !== 'trunk' && type !== 'glovebox') return res.status(400).json({ error: 'type must be trunk or glovebox' });
   const { name, count, slot, weight, metadata } = req.body;
@@ -115,7 +115,7 @@ router.post('/:plate/inventory/:type/item', authMiddleware, requirePageWrite('ve
 });
 
 // DELETE /api/vehicles/:plate/inventory/:type/slot/:slot
-router.delete('/:plate/inventory/:type/slot/:slot', authMiddleware, requirePageWrite('vehicles'), async (req, res) => {
+router.delete('/:plate/inventory/:type/slot/:slot', authMiddleware, requireAction('vehicle.storage'), async (req, res) => {
   const { plate, type, slot } = req.params;
   if (type !== 'trunk' && type !== 'glovebox') return res.status(400).json({ error: 'type must be trunk or glovebox' });
   const slotNum = parseInt(slot);

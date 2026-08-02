@@ -1,6 +1,6 @@
 const express = require('express');
 const db = require('../db');
-const { authMiddleware, requirePage, requirePageWrite } = require('../middleware');
+const { authMiddleware, requirePage, requirePageWrite, requireAction } = require('../middleware');
 const router = express.Router();
 // Every route in this router requires read access to the `vehicle-catalog` page.
 // Applied at the router level so a new endpoint cannot be added without a
@@ -17,7 +17,7 @@ router.get('/categories', authMiddleware, async (req, res) => {
   }
 });
 
-router.post('/categories', authMiddleware, requirePageWrite('vehicle-catalog'), async (req, res) => {
+router.post('/categories', authMiddleware, requireAction('catalog.categoryEdit'), async (req, res) => {
   const { name, label } = req.body;
   if (!name?.trim() || !label?.trim()) return res.status(400).json({ error: 'name and label are required' });
   try {
@@ -26,7 +26,7 @@ router.post('/categories', authMiddleware, requirePageWrite('vehicle-catalog'), 
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-router.put('/categories/:name', authMiddleware, requirePageWrite('vehicle-catalog'), async (req, res) => {
+router.put('/categories/:name', authMiddleware, requireAction('catalog.categoryEdit'), async (req, res) => {
   const orig = decodeURIComponent(req.params.name);
   const { name, label } = req.body;
   if (!name?.trim() || !label?.trim()) return res.status(400).json({ error: 'name and label are required' });
@@ -39,7 +39,7 @@ router.put('/categories/:name', authMiddleware, requirePageWrite('vehicle-catalo
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-router.delete('/categories/:name', authMiddleware, requirePageWrite('vehicle-catalog'), async (req, res) => {
+router.delete('/categories/:name', authMiddleware, requireAction('catalog.categoryDelete'), async (req, res) => {
   const name = decodeURIComponent(req.params.name);
   try {
     const [[row]] = await db.query('SELECT name FROM svehicle_categories WHERE name = ?', [name]);
@@ -80,7 +80,7 @@ router.get('/', authMiddleware, async (req, res) => {
   }
 });
 
-router.post('/', authMiddleware, requirePageWrite('vehicle-catalog'), async (req, res) => {
+router.post('/', authMiddleware, requireAction('catalog.modelEdit'), async (req, res) => {
   const { name, model, price, category } = req.body;
   if (!name?.trim() || !model?.trim()) return res.status(400).json({ error: 'name and model are required' });
   try {
@@ -94,7 +94,7 @@ router.post('/', authMiddleware, requirePageWrite('vehicle-catalog'), async (req
   }
 });
 
-router.put('/:model', authMiddleware, requirePageWrite('vehicle-catalog'), async (req, res) => {
+router.put('/:model', authMiddleware, requireAction('catalog.modelEdit'), async (req, res) => {
   const origModel = decodeURIComponent(req.params.model);
   const { name, model: newModel, price, category } = req.body;
   try {
@@ -111,7 +111,7 @@ router.put('/:model', authMiddleware, requirePageWrite('vehicle-catalog'), async
   }
 });
 
-router.delete('/:model', authMiddleware, requirePageWrite('vehicle-catalog'), async (req, res) => {
+router.delete('/:model', authMiddleware, requireAction('catalog.modelDelete'), async (req, res) => {
   const model = decodeURIComponent(req.params.model);
   try {
     const [[row]] = await db.query('SELECT model FROM svehicles WHERE model = ?', [model]);

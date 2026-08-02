@@ -28,7 +28,11 @@ export default function Housing() {
   const qc = useQueryClient()
   const toast = useToast()
   const navigate = useNavigate()
-  const { canEdit, canDelete } = usePermissions()
+  const { can } = usePermissions()
+  // Controls ask for the exact action they perform, so they hide for roles
+  // whose permissions no longer cover it.
+  const canEdit = can('housing.edit')
+  const canDelete = can('housing.delete')
   const [params] = useSearchParams()
 
   const [search, setSearch] = useState(params.get('search') || '')

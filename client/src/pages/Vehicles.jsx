@@ -25,7 +25,11 @@ export default function Vehicles() {
   const qc = useQueryClient()
   const toast = useToast()
   const navigate = useNavigate()
-  const { canEdit, canDelete } = usePermissions()
+  const { can } = usePermissions()
+  // Controls ask for the exact action they perform, so they hide for roles
+  // whose permissions no longer cover it.
+  const canEdit = can('vehicle.edit')
+  const canDelete = can('vehicle.delete')
   const [params] = useSearchParams()
 
   const [search, setSearch] = useState(params.get('search') || '')

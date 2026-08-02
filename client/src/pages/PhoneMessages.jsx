@@ -11,7 +11,11 @@ import { PageHeader, Card, SearchInput, DataTable, RowActions, IconButton, Pagin
 export default function PhoneMessages() {
   const qc = useQueryClient()
   const toast = useToast()
-  const { canEdit, canDelete } = usePermissions()
+  const { can } = usePermissions()
+  // Controls ask for the exact action they perform, so they hide for roles
+  // whose permissions no longer cover it.
+  const canEdit = can('phone.messageEdit')
+  const canDelete = can('phone.messageDelete')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(50)

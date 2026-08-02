@@ -1,6 +1,6 @@
 const express = require('express');
 const db = require('../db');
-const { authMiddleware, requirePage, requirePageWrite } = require('../middleware');
+const { authMiddleware, requirePage, requirePageWrite, requireAction } = require('../middleware');
 const router = express.Router();
 // Every route in this router requires read access to the `phones` page.
 // Applied at the router level so a new endpoint cannot be added without a
@@ -188,7 +188,7 @@ router.get('/', authMiddleware, async (req, res) => {
   }
 });
 
-router.put('/:id', authMiddleware, requirePageWrite('phones'), async (req, res) => {
+router.put('/:id', authMiddleware, requireAction('phone.messageEdit'), async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) return res.status(400).json({ error: 'Invalid id' });
   const { content } = req.body;
@@ -203,7 +203,7 @@ router.put('/:id', authMiddleware, requirePageWrite('phones'), async (req, res) 
   }
 });
 
-router.delete('/:id', authMiddleware, requirePageWrite('phones'), async (req, res) => {
+router.delete('/:id', authMiddleware, requireAction('phone.messageDelete'), async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) return res.status(400).json({ error: 'Invalid id' });
   try {

@@ -66,7 +66,7 @@ router.put('/:name', authMiddleware, requireAction('job.edit'), async (req, res)
 });
 
 // PUT /api/jobs/:name/grades/:grade - edit grade (all columns)
-router.put('/:name/grades/:grade', authMiddleware, requireAction('job.edit'), async (req, res) => {
+router.put('/:name/grades/:grade', authMiddleware, requireAction('job.gradeEdit'), async (req, res) => {
   const { name: jobName, grade } = req.params;
   try {
     const [[row]] = await db.query('SELECT * FROM job_grades WHERE job_name = ? AND grade = ?', [jobName, parseInt(grade)]);
@@ -95,7 +95,7 @@ router.put('/:name/grades/:grade', authMiddleware, requireAction('job.edit'), as
 });
 
 // POST /api/jobs/:name/grades - add a new grade (handles extra columns like skin_male/skin_female)
-router.post('/:name/grades', authMiddleware, requireAction('job.create'), async (req, res) => {
+router.post('/:name/grades', authMiddleware, requireAction('job.gradeCreate'), async (req, res) => {
   const { name: jobName } = req.params;
   const { grade, name, label, salary } = req.body;
   if (grade === undefined || grade === null || grade === '') return res.status(400).json({ error: 'Grade number is required' });
@@ -139,7 +139,7 @@ router.post('/:name/grades', authMiddleware, requireAction('job.create'), async 
 });
 
 // DELETE /api/jobs/:name/grades/:grade - delete a grade
-router.delete('/:name/grades/:grade', authMiddleware, requireAction('job.delete'), async (req, res) => {
+router.delete('/:name/grades/:grade', authMiddleware, requireAction('job.gradeDelete'), async (req, res) => {
   const { name: jobName, grade } = req.params;
   try {
     const [[row]] = await db.query('SELECT name, label FROM job_grades WHERE job_name = ? AND grade = ?', [jobName, parseInt(grade)]);

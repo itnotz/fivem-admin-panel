@@ -19,7 +19,11 @@ export default function Billing() {
   const qc = useQueryClient()
   const toast = useToast()
   const navigate = useNavigate()
-  const { canEdit, canDelete } = usePermissions()
+  const { can } = usePermissions()
+  // Controls ask for the exact action they perform, so they hide for roles
+  // whose permissions no longer cover it.
+  const canEdit = can('billing.billEdit')
+  const canDelete = can('billing.billDelete')
 
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('all')

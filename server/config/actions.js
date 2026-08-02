@@ -44,27 +44,46 @@ const ACTIONS = [
   { key: 'flag.remove', page: 'flagged', group: 'Flagged Players', label: 'Remove flag', desc: 'Clear a flag from the record', destructive: true },
 
   // ── Vehicles ────────────────────────────────────────────────────────
-  { key: 'vehicle.edit',   page: 'vehicles', group: 'Vehicles', label: 'Edit vehicle',   desc: 'Plate, garage, state, trunk and glovebox' },
-  { key: 'vehicle.add',    page: 'vehicles', group: 'Vehicles', label: 'Add vehicle',    desc: 'Register a new vehicle' },
-  { key: 'vehicle.delete', page: 'vehicles', group: 'Vehicles', label: 'Delete vehicle', desc: 'Remove a vehicle permanently', destructive: true },
+  { key: 'vehicle.edit',    page: 'vehicles', group: 'Vehicles', label: 'Edit vehicle',    desc: 'Plate, garage, impound and state' },
+  { key: 'vehicle.add',     page: 'vehicles', group: 'Vehicles', label: 'Add vehicle',     desc: 'Register a new vehicle' },
+  { key: 'vehicle.storage', page: 'vehicles', group: 'Vehicles', label: 'Edit trunk & glovebox', desc: 'Contents can hold cash and weapons' },
+  { key: 'vehicle.delete',  page: 'vehicles', group: 'Vehicles', label: 'Delete vehicle',  desc: 'Remove a vehicle permanently', destructive: true },
 
   // ── Phones ──────────────────────────────────────────────────────────
-  { key: 'phone.edit',   page: 'phones', group: 'Phones', label: 'Edit phone records', desc: 'Numbers, accounts and social handles' },
-  { key: 'phone.delete', page: 'phones', group: 'Phones', label: 'Delete records',     desc: 'Remove phones, messages or posts', destructive: true },
+  // Reading and altering someone's private messages is a different order of
+  // access to renaming their handset, so the three surfaces are separate.
+  { key: 'phone.deviceEdit',    page: 'phones', group: 'Phones', label: 'Edit devices',        desc: 'Phone numbers and assignment' },
+  { key: 'phone.deviceDelete',  page: 'phones', group: 'Phones', label: 'Delete devices',      desc: 'Remove a handset record', destructive: true },
+  { key: 'phone.messageEdit',   page: 'phones', group: 'Phones', label: 'Edit messages',       desc: 'Amend SMS and darkchat content', sensitive: true },
+  { key: 'phone.messageDelete', page: 'phones', group: 'Phones', label: 'Delete messages',     desc: 'Remove SMS and darkchat records', sensitive: true, destructive: true },
+  { key: 'phone.socialEdit',    page: 'phones', group: 'Phones', label: 'Edit social accounts', desc: 'Handles, posts and tweets' },
+  { key: 'phone.socialDelete',  page: 'phones', group: 'Phones', label: 'Delete social posts',  desc: 'Remove posts and tweets', destructive: true },
 
   // ── Property & finance ──────────────────────────────────────────────
-  { key: 'housing.edit',   page: 'housing', group: 'Property & Finance', label: 'Edit property',   desc: 'Ownership, price and state' },
-  { key: 'housing.delete', page: 'housing', group: 'Property & Finance', label: 'Delete property', desc: 'Remove a property record', destructive: true },
-  { key: 'billing.edit',   page: 'billing', group: 'Property & Finance', label: 'Edit billing',    desc: 'Amend bills and invoices' },
-  { key: 'billing.delete', page: 'billing', group: 'Property & Finance', label: 'Delete billing',  desc: 'Remove bills and invoices', destructive: true },
+  { key: 'housing.edit',          page: 'housing', group: 'Property & Finance', label: 'Edit property',   desc: 'Ownership, price and state' },
+  { key: 'housing.delete',        page: 'housing', group: 'Property & Finance', label: 'Delete property', desc: 'Remove a property record', destructive: true },
+  { key: 'billing.billEdit',      page: 'billing', group: 'Property & Finance', label: 'Edit bills',      desc: 'Amend outstanding bills' },
+  { key: 'billing.billDelete',    page: 'billing', group: 'Property & Finance', label: 'Delete bills',    desc: 'Write off a bill entirely', destructive: true },
+  { key: 'billing.invoiceEdit',   page: 'billing', group: 'Property & Finance', label: 'Edit invoices',   desc: 'Amend society invoices' },
+  { key: 'billing.invoiceDelete', page: 'billing', group: 'Property & Finance', label: 'Delete invoices', desc: 'Remove an invoice', destructive: true },
 
   // ── World configuration ─────────────────────────────────────────────
-  { key: 'job.edit',      page: 'jobs',            group: 'World', label: 'Edit jobs',       desc: 'Job labels and grades' },
-  { key: 'job.create',    page: 'jobs',            group: 'World', label: 'Create jobs',     desc: 'Add a new job or grade' },
-  { key: 'job.delete',    page: 'jobs',            group: 'World', label: 'Delete jobs',     desc: 'Remove a job or grade', destructive: true },
-  { key: 'catalog.edit',  page: 'vehicle-catalog', group: 'World', label: 'Edit catalog',    desc: 'Dealership models and categories' },
-  { key: 'outfit.edit',   page: 'player-outfits',  group: 'World', label: 'Edit outfits',    desc: 'Rename or remove saved outfits' },
-  { key: 'item.edit',     page: 'inventory',       group: 'World', label: 'Edit items',      desc: 'Item database entries' },
+  { key: 'job.edit',               page: 'jobs',            group: 'World', label: 'Edit job labels',   desc: 'Rename an existing job' },
+  { key: 'job.create',             page: 'jobs',            group: 'World', label: 'Create jobs',       desc: 'Add a new job' },
+  { key: 'job.delete',             page: 'jobs',            group: 'World', label: 'Delete jobs',       desc: 'Remove a job and its grades', destructive: true },
+  { key: 'job.gradeEdit',          page: 'jobs',            group: 'World', label: 'Edit grades',       desc: 'Grade labels, salary and rank' },
+  { key: 'job.gradeCreate',        page: 'jobs',            group: 'World', label: 'Create grades',     desc: 'Add a grade to a job' },
+  { key: 'job.gradeDelete',        page: 'jobs',            group: 'World', label: 'Delete grades',     desc: 'Remove a grade from a job', destructive: true },
+  { key: 'catalog.modelEdit',      page: 'vehicle-catalog', group: 'World', label: 'Edit catalog models',   desc: 'Add or amend purchasable vehicles' },
+  { key: 'catalog.modelDelete',    page: 'vehicle-catalog', group: 'World', label: 'Delete catalog models', desc: 'Remove a vehicle from the catalog', destructive: true },
+  { key: 'catalog.categoryEdit',   page: 'vehicle-catalog', group: 'World', label: 'Edit categories',       desc: 'Dealership category structure' },
+  { key: 'catalog.categoryDelete', page: 'vehicle-catalog', group: 'World', label: 'Delete categories',     desc: 'Remove a dealership category', destructive: true },
+  { key: 'outfit.edit',            page: 'player-outfits',  group: 'World', label: 'Edit outfits',      desc: 'Rename saved outfits' },
+  { key: 'outfit.delete',          page: 'player-outfits',  group: 'World', label: 'Delete outfits',    desc: 'Remove a saved outfit', destructive: true },
+  { key: 'item.edit',              page: 'inventory',       group: 'World', label: 'Edit items',        desc: 'Item database entries' },
+  // Society balances mint funds the same way a character balance does, so this
+  // is separated from ordinary job editing rather than riding on it.
+  { key: 'society.balance',        page: 'jobs',            group: 'World', label: 'Edit society funds', desc: 'Balances of job/society accounts', sensitive: true },
 
   // ── Staff operations ────────────────────────────────────────────────
   { key: 'sit.viewAll',    page: 'sits',         group: 'Staff', label: 'View all sits',    desc: "See every staff member's sits, not just your own" },

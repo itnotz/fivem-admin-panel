@@ -14,7 +14,11 @@ import {
 export default function Jobs() {
   const qc = useQueryClient()
   const toast = useToast()
-  const { canEdit, canDelete } = usePermissions()
+  const { can } = usePermissions()
+  // Controls ask for the exact action they perform, so they hide for roles
+  // whose permissions no longer cover it.
+  const canEdit = can('job.edit')
+  const canDelete = can('job.delete')
   const [search, setSearch] = useState('')
   const [detailJob, setDetailJob] = useState(null)
   const [addOpen, setAddOpen] = useState(false)

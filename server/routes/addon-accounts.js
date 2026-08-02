@@ -1,6 +1,6 @@
 const express = require('express');
 const db = require('../db');
-const { authMiddleware, requirePage, requirePageWrite } = require('../middleware');
+const { authMiddleware, requirePage, requireAction } = require('../middleware');
 
 const router = express.Router();
 // Every route in this router requires read access to the `jobs` page.
@@ -41,7 +41,7 @@ router.get('/', authMiddleware, async (req, res) => {
   }
 });
 
-router.put('/:id', authMiddleware, requirePageWrite('jobs'), async (req, res) => {
+router.put('/:id', authMiddleware, requireAction('society.balance'), async (req, res) => {
   const id           = parseInt(req.params.id);
   const { account_name, money, owner } = req.body;
   if (isNaN(id)) return res.status(400).json({ error: 'Invalid id' });

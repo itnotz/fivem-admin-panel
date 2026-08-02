@@ -1,6 +1,6 @@
 const express = require('express');
 const db = require('../db');
-const { authMiddleware, requirePage, requirePageWrite } = require('../middleware');
+const { authMiddleware, requirePage, requirePageWrite, requireAction } = require('../middleware');
 const router = express.Router();
 // Every route in this router requires read access to the `phones` page.
 // Applied at the router level so a new endpoint cannot be added without a
@@ -29,7 +29,7 @@ router.get('/', authMiddleware, async (req, res) => {
   }
 });
 
-router.put('/:username', authMiddleware, requirePageWrite('phones'), async (req, res) => {
+router.put('/:username', authMiddleware, requireAction('phone.socialEdit'), async (req, res) => {
   const orig = decodeURIComponent(req.params.username);
   const { username, display_name, phone_number, follower_count, following_count, verified } = req.body;
   const priv = req.body.private;
@@ -51,7 +51,7 @@ router.put('/:username', authMiddleware, requirePageWrite('phones'), async (req,
   }
 });
 
-router.put('/tweets/:id', authMiddleware, requirePageWrite('phones'), async (req, res) => {
+router.put('/tweets/:id', authMiddleware, requireAction('phone.socialEdit'), async (req, res) => {
   const id = req.params.id;
   const { content, like_count, reply_count, retweet_count } = req.body;
   try {
@@ -68,7 +68,7 @@ router.put('/tweets/:id', authMiddleware, requirePageWrite('phones'), async (req
   }
 });
 
-router.delete('/tweets/:id', authMiddleware, requirePageWrite('phones'), async (req, res) => {
+router.delete('/tweets/:id', authMiddleware, requireAction('phone.socialDelete'), async (req, res) => {
   const id = req.params.id;
   try {
     const [[row]] = await db.query('SELECT id FROM phone_twitter_tweets WHERE id = ?', [id]);

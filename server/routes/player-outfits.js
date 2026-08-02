@@ -58,7 +58,7 @@ router.put('/:id', authMiddleware, requireAction('outfit.edit'), async (req, res
   }
 });
 
-router.delete('/:id', authMiddleware, requireAction('outfit.edit'), async (req, res) => {
+router.delete('/:id', authMiddleware, requireAction('outfit.delete'), async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) return res.status(400).json({ error: 'Invalid id' });
   try {

@@ -32,12 +32,6 @@ export const DESTINATIONS = [
   // ── Players & Entities ──
   { key: 'players', path: '/players', label: 'Characters', desc: 'All registered characters', icon: Users, page: 'players', section: 'Players & Entities', dock: true, built: true, keywords: 'players users people' },
   { key: 'player-outfits', path: '/players/outfits', label: 'Player Outfits', desc: 'Saved outfits', icon: Shirt, page: 'players', parent: 'players', built: true, keywords: 'clothing wardrobe' },
-  // Activity Log groups under the Reporting section (sidebar/⌘K), but is placed
-  // here so it sits right after Characters in the dock (dock order = array order).
-  { key: 'activity', path: '/activity', label: 'Activity Log', desc: 'Unified event feed', icon: Search, page: 'activity', section: 'Reporting', dock: true, built: true, keywords: 'logs events search history moderation economy jobs staff timeline feed' },
-  // Sanctions lives in the Operations section but is placed here so it sits
-  // beside Activity Log in the dock (dock order = array order).
-  { key: 'sanctions', path: '/sanctions', label: 'Sanctions', desc: 'Bans, warnings & discipline', icon: Gavel, page: 'sanctions', section: 'Operations', dock: true, built: true, keywords: 'bans warnings kicks mutes punishments discipline moderation duration issued' },
   { key: 'flagged', path: '/flagged', label: 'Flagged Players', desc: 'Requires attention', icon: Flag, page: 'flagged', section: 'Players & Entities', dock: false, built: true, keywords: 'bans softban warnings' },
   { key: 'vehicles', path: '/vehicles', label: 'Owned Vehicles', desc: 'Vehicle registry', icon: Car, page: 'vehicles', section: 'Players & Entities', dock: true, built: true, keywords: 'cars plates garage' },
   { key: 'vehicle-catalog', path: '/vehicle-catalog', label: 'Vehicle Catalog', desc: 'Browse all models', icon: BookOpen, page: 'vehicle-catalog', section: 'Players & Entities', dock: false, built: true, keywords: 'models shop dealership' },
@@ -59,8 +53,6 @@ export const DESTINATIONS = [
   { key: 'content-audit', path: '/content-audit', label: 'Content Audit', desc: 'Integrity overview', icon: ScanSearch, page: 'content-audit', section: 'World & Economy', dock: false, built: true, keywords: 'search scan integrity' },
 
   // ── Reporting ──
-  // Read-only reporting surfaces. Activity Log also belongs to this section but
-  // is declared earlier for dock ordering.
   { key: 'dossier', path: '/dossier', label: 'Player Dossier', desc: 'Full investigation report', icon: ScanFace, page: 'dossier', section: 'Reporting', dock: true, built: true, keywords: 'investigation report alt account linked shared ip evasion licence history background check' },
   { key: 'staff-report', path: '/staff-report', label: 'Staff Report', desc: 'Team accountability', icon: ClipboardList, page: 'staff-report', section: 'Reporting', dock: false, built: true, keywords: 'staff performance accountability activity sanctions response time leaderboard inactive export csv' },
 
@@ -86,9 +78,9 @@ export const REDIRECTS = {
 
 /** Order used to pick a role's first allowed landing page. Ports main.js. */
 export const ALL_PAGES_ORDER = [
-  'players', 'flagged', 'sanctions', 'vehicles', 'vehicle-catalog', 'phones',
+  'players', 'flagged', 'vehicles', 'vehicle-catalog', 'phones',
   'inventory', 'jobs', 'housing', 'billing', 'content-audit', 'reports',
-  'activity', 'dossier', 'staff-report', 'access-control',
+  'dossier', 'sits', 'staff-report', 'access-control',
   'notifications', 'logs', 'sql-browser', 'query-runner',
 ]
 

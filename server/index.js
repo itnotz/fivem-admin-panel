@@ -5,6 +5,7 @@ const helmet = require('helmet');
 const path = require('path');
 
 const { auditLog } = require('./middleware');
+const { ensureTables } = require('./lib/migrations');
 
 // â”€â”€ Fail fast on an unsafe configuration rather than at request time â”€â”€
 const WEAK_SECRETS = ['asjdhaksjdh123kjhasd987kjh', 'changeme', 'secret', 'CHANGE_ME_TO_A_LONG_RANDOM_STRING'];
@@ -85,14 +86,14 @@ app.use('/api/phone-calls',         require('./routes/phone-calls'));
 app.use('/api/gold-dealership',     require('./routes/gold-dealership'));
 app.use('/api/platinum-dealership', require('./routes/platinum-dealership'));
 app.use('/api/query-runner',        require('./routes/query-runner'));
-app.use('/api/sanctions',          require('./routes/sanctions'));
 app.use('/api/access-control',     require('./routes/access-control'));
 app.use('/api/reports',            require('./routes/reports'));
 
-// ── Reporting surfaces (read-only) ──
-app.use('/api/activity',           require('./routes/activity'));
+// ── Reporting surfaces ──
 app.use('/api/staff-report',       require('./routes/staff-report'));
 app.use('/api/dossier',            require('./routes/dossier'));
+app.use('/api/sits',               require('./routes/sits'));
+app.use('/api/kpis',               require('./routes/kpis'));
 
 // Serve React frontend (built to client/dist by Vite)
 const clientBuild = path.join(__dirname, '../client/dist');
@@ -103,6 +104,9 @@ if (require('fs').existsSync(clientBuild)) {
   });
 }
 
+// Panel-owned tables (staff_sits, staff_kpis). Non-fatal if it fails.
+ensureTables();
+
 app.listen(PORT, () => {
-  console.log(`🚀 FiveM Admin Panel running on http://localhost:${PORT}`);
+  console.log(`🚀 ARGUS staff panel running on http://localhost:${PORT}`);
 });

@@ -1,14 +1,15 @@
-import { useState } from 'react'
-import { useQuery, keepPreviousData } from '@tanstack/react-query'
+import { useState, useEffect } from 'react'
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import {
   ShieldCheck, Gavel, FileText, Timer, Download, RefreshCw, UserX, Activity,
+  Target, Plus, Trash2,
 } from 'lucide-react'
 import api, { errMsg } from '../lib/api.js'
 import { useToast } from '../providers/ToastProvider.jsx'
 import { relativeTime, dateOnly, titleCase } from '../lib/format.js'
 import {
   PageHeader, StatCard, Card, CardHeader, CardBody, Select, DataTable,
-  Badge, Avatar, Button, Modal, Loading, EmptyState,
+  Badge, Avatar, Button, IconButton, Modal, Loading, EmptyState, Field, Input,
 } from '../components/ui/index.js'
 import { Sparkline, MiniBars } from '../components/ui/charts.jsx'
 import { cn } from '../lib/cn.js'
@@ -189,7 +190,178 @@ export default function StaffReport() {
       </Card>
 
       <MemberDetail username={selected} days={days} onClose={() => setSelected(null)} />
+
+      <KpiPanel staff={staff} />
     </div>
+  )
+}
+
+/* ── Monthly KPI entry ──────────────────────────────────────────────── */
+
+/** The calendar month before now, as YYYY-MM. */
+function lastMonth() {
+  const d = new Date()
+  const p = new Date(d.getFullYear(), d.getMonth() - 1, 1)
+  return `${p.getFullYear()}-${String(p.getMonth() + 1).padStart(2, '0')}`
+}
+
+/**
+ * Management enters each month's KPI results here; staff see their own on the
+ * dashboard. Re-entering a month corrects it rather than duplicating, because
+ * the server upserts on (username, month, metric).
+ */
+function KpiPanel({ staff }) {
+  const qc = useQueryClient()
+  const toast = useToast()
+  const [month, setMonth] = useState(lastMonth())
+  const [open, setOpen] = useState(false)
+  const [rows, setRows] = useState([])
+
+  const { data: metricData } = useQuery({
+    queryKey: ['kpi-metrics'],
+    queryFn: () => api.get('/kpis/metrics').then((r) => r.data),
+  })
+  const { data, isLoading } = useQuery({
+    queryKey: ['kpis', month],
+    queryFn: () => api.get('/kpis', { params: { month } }).then((r) => r.data),
+    placeholderData: keepPreviousData,
+  })
+
+  const metrics = metricData?.metrics || []
+  const entries = data?.kpis || []
+  const missing = data?.missing || []
+
+  // Seed the form with one blank row per staff member still missing figures.
+  useEffect(() => {
+    if (!open) return
+    setRows(
+      missing.length
+        ? missing.map((m) => ({ username: m.username, metric: metrics[0]?.name || '', target: '', actual: '', note: '' }))
+        : [{ username: staff[0]?.username || '', metric: metrics[0]?.name || '', target: '', actual: '', note: '' }]
+    )
+  }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const save = useMutation({
+    mutationFn: (body) => api.post('/kpis', body).then((r) => r.data),
+    onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: ['kpis'] })
+      qc.invalidateQueries({ queryKey: ['dash-staff'] })
+      const skipped = res.rejected?.length
+      toast.success(`Saved ${res.accepted} entr${res.accepted === 1 ? 'y' : 'ies'}${skipped ? ` · ${skipped} skipped` : ''}`)
+      if (skipped) res.rejected.forEach((r) => toast.error(r.why))
+      setOpen(false)
+    },
+    onError: (e) => toast.error(errMsg(e, 'Could not save KPIs')),
+  })
+
+  const del = useMutation({
+    mutationFn: (id) => api.delete(`/kpis/${id}`),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['kpis'] }); toast.success('Entry removed') },
+    onError: (e) => toast.error(errMsg(e)),
+  })
+
+  const setRow = (i, patch) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)))
+  const addRow = () => setRows((rs) => [...rs, { username: staff[0]?.username || '', metric: metrics[0]?.name || '', target: '', actual: '', note: '' }])
+
+  return (
+    <>
+      <Card className="overflow-hidden p-0 mt-4">
+        <CardHeader
+          icon={Target} title="Monthly KPIs" subtitle="Entered by management — staff see their own on the dashboard"
+          aside={
+            <div className="flex items-center gap-2">
+              <Input
+                type="month" value={month} onChange={(e) => setMonth(e.target.value)}
+                className="h-8 w-[150px]"
+              />
+              <Button size="sm" variant="primary" onClick={() => setOpen(true)}>
+                <Plus className="size-3.5" /> Enter results
+              </Button>
+            </div>
+          }
+        />
+        {isLoading ? <Loading /> : entries.length === 0 ? (
+          <EmptyState
+            icon={Target} title={`No KPIs for ${month}`}
+            message={missing.length ? `${missing.length} staff have no figures for this month.` : 'Nothing recorded for this period yet.'}
+          />
+        ) : (
+          <>
+            <DataTable
+              columns={[
+                { key: 'user', header: 'Staff', width: 160, render: (k) => <span className="text-[13px] text-ink">{k.username}</span> },
+                { key: 'metric', header: 'Metric', render: (k) => (
+                  <span className="text-[13px] text-ink-2">
+                    {k.metric}
+                    <span className="text-[10.5px] text-ink-3 ml-1.5">{k.direction === 'lower' ? '↓ lower is better' : '↑ higher is better'}</span>
+                  </span>
+                ) },
+                { key: 'result', header: 'Result', width: 130, align: 'right', render: (k) => (
+                  <span className="text-[13px] tnum text-ink">{k.actual ?? '—'}<span className="text-ink-3"> / {k.target ?? '—'}</span></span>
+                ) },
+                { key: 'met', header: 'Outcome', width: 100, render: (k) => (
+                  k.met == null ? <span className="text-ink-3">—</span> : <Badge tone={k.met ? 'success' : 'danger'}>{k.met ? 'met' : 'missed'}</Badge>
+                ) },
+                { key: 'a', header: '', width: 50, align: 'right', render: (k) => (
+                  <IconButton size="sm" variant="ghost" aria-label="Remove" onClick={() => del.mutate(k.id)}>
+                    <Trash2 className="size-4" />
+                  </IconButton>
+                ) },
+              ]}
+              rows={entries} rowKey={(k) => k.id}
+            />
+            {missing.length > 0 && (
+              <div className="px-5 py-2.5 border-t border-line text-[12px] text-ink-3">
+                No figures yet for: {missing.map((m) => m.username).join(', ')}
+              </div>
+            )}
+          </>
+        )}
+      </Card>
+
+      <Modal
+        open={open} onOpenChange={setOpen}
+        title={`Enter KPIs — ${month}`}
+        description="Re-entering a month corrects the existing figures rather than duplicating them."
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setOpen(false)} disabled={save.isPending}>Cancel</Button>
+            <Button
+              variant="primary" disabled={save.isPending}
+              onClick={() => save.mutate({ month, entries: rows.filter((r) => r.username && r.metric) })}
+            >
+              {save.isPending ? 'Saving…' : 'Save results'}
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-2.5 max-h-[50vh] overflow-y-auto">
+          {rows.map((r, i) => (
+            <div key={i} className="grid grid-cols-[1.1fr_1.3fr_70px_70px] gap-2 items-end">
+              <Field label={i === 0 ? 'Staff' : ''} className="mb-0">
+                <Select value={r.username} onChange={(e) => setRow(i, { username: e.target.value })}>
+                  {staff.map((s) => <option key={s.username} value={s.username}>{s.username}</option>)}
+                </Select>
+              </Field>
+              <Field label={i === 0 ? 'Metric' : ''} className="mb-0">
+                <Select value={r.metric} onChange={(e) => setRow(i, { metric: e.target.value })}>
+                  {metrics.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
+                </Select>
+              </Field>
+              <Field label={i === 0 ? 'Target' : ''} className="mb-0">
+                <Input type="number" value={r.target} onChange={(e) => setRow(i, { target: e.target.value })} />
+              </Field>
+              <Field label={i === 0 ? 'Actual' : ''} className="mb-0">
+                <Input type="number" value={r.actual} onChange={(e) => setRow(i, { actual: e.target.value })} />
+              </Field>
+            </div>
+          ))}
+        </div>
+        <Button size="sm" variant="ghost" className="mt-3" onClick={addRow}>
+          <Plus className="size-3.5" /> Add row
+        </Button>
+      </Modal>
+    </>
   )
 }
 

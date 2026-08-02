@@ -2,8 +2,9 @@ import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
   Users, Car, Home, Smartphone, Flag, AlertTriangle, FileText,
-  Database, ScanSearch, ChevronRight, Activity, Clock, Gavel, Ban,
-  ShieldCheck, ClipboardList, Timer, UserX, Inbox, Search, ScanFace,
+  Database, ScanSearch, ChevronRight, Activity, Clock,
+  ShieldCheck, ClipboardList, Timer, UserX, Inbox, ScanFace,
+  Armchair, Target, TrendingUp,
 } from 'lucide-react'
 import api from '../lib/api.js'
 import { useAuth } from '../providers/AuthProvider.jsx'
@@ -11,7 +12,7 @@ import { usePermissions } from '../hooks/usePermissions.js'
 import { AmbientCanvas } from '../components/shell/AmbientCanvas.jsx'
 import { BrandMark } from '../components/shell/BrandMark.jsx'
 import { StatCard, Card, CardHeader, CardBody, Badge, Avatar, Loading, IconTile } from '../components/ui/index.js'
-import { Sparkline } from '../components/ui/charts.jsx'
+import { Sparkline, MiniBars } from '../components/ui/charts.jsx'
 import { num, relativeTime, duration, titleCase } from '../lib/format.js'
 import { cn } from '../lib/cn.js'
 
@@ -59,8 +60,9 @@ export default function Dashboard() {
 
   const has = (b) => (data?.blocks || []).includes(b)
   const me = data?.me || {}
-  const queue = data?.queue || {}
-  const mod = data?.moderation || {}
+  const sits = me.sits || {}
+  const kpis = me.kpis || {}
+  const rs = data?.reportStats || {}
   const team = data?.team || {}
   const health = data?.health?.checks || []
   const c = sum?.counts || {}
@@ -70,10 +72,8 @@ export default function Dashboard() {
 
   const shortcuts = [
     { label: 'Reports', icon: FileText, route: '/reports', page: 'reports' },
-    { label: 'Sanctions', icon: Gavel, route: '/sanctions', page: 'sanctions' },
     { label: 'Flagged', icon: Flag, route: '/flagged', page: 'flagged' },
     { label: 'Dossier', icon: ScanFace, route: '/dossier', page: 'dossier' },
-    { label: 'Activity', icon: Search, route: '/activity', page: 'activity' },
     { label: 'Characters', icon: Users, route: '/players', page: 'players' },
     { label: 'Staff Report', icon: ClipboardList, route: '/staff-report', page: 'staff-report' },
     { label: 'SQL Browser', icon: Database, route: '/sql-browser', page: 'sql-browser' },
@@ -103,36 +103,113 @@ export default function Dashboard() {
               </p>
             </div>
           </div>
-          {has('queue') && (
-            <button
-              onClick={() => navigate('/reports')}
-              className="text-left rounded-2xl border border-line bg-elevated/60 px-5 py-4 hover:bg-hover transition-colors"
-            >
-              <div className={cn('text-[30px] font-bold tnum leading-none',
-                queue.openReports > 0 ? 'text-warning' : 'text-ink')}>
-                {num(queue.openReports)}
-              </div>
-              <div className="text-[12px] text-ink-3 mt-1">open reports waiting</div>
-              {queue.oldestOpenMinutes != null && queue.openReports > 0 && (
-                <div className="text-[11px] text-danger mt-0.5">oldest {duration(queue.oldestOpenMinutes)}</div>
-              )}
-            </button>
-          )}
+          <div className="flex gap-3">
+            <HeroStat value={num(sits.total)} label="sits logged" sub={`last ${data?.days ?? 30} days`} />
+            <HeroStat value={num(me.reportsClosed)} label="reports closed" sub="by you" />
+          </div>
         </div>
       </div>
 
       {/* ── My Work — everyone ───────────────────────────────────────── */}
-      <SectionTitle icon={Activity} title="My Work" sub={`Your activity over the last ${data?.days ?? 30} days`} />
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
-        <StatCard icon={Activity} tone="accent" value={num(me.actions)} label="Panel Actions" sub={`${num(me.activeDays)} active days`} />
-        <StatCard icon={Gavel} tone={me.sanctions > 0 ? 'danger' : 'neutral'} value={num(me.sanctions)} label="Sanctions Issued" sub="By you" />
+      <SectionTitle icon={Activity} title="My Work" sub={`Your record over the last ${data?.days ?? 30} days`} />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+        <StatCard icon={Armchair} tone="accent" value={num(sits.total)} label="Sits Logged" sub={sits.openSits > 0 ? `${sits.openSits} still open` : 'all closed'} />
         <StatCard icon={FileText} tone="accent" value={num(me.reportsClosed)} label="Reports Closed" sub="By you" />
         <StatCard
           icon={Timer} tone={waitTone(me.avgCloseMinutes)}
           value={me.avgCloseMinutes != null ? `${me.avgCloseMinutes}m` : '—'}
-          label="Your Avg Response" sub={me.lastActive ? `last active ${relativeTime(me.lastActive)}` : 'no activity yet'}
+          label="Your Avg Response" sub="Time to close a report"
         />
+        <StatCard icon={Activity} tone="accent" value={num(me.actions)} label="Panel Actions" sub={`${num(me.activeDays)} active days`} />
       </div>
+
+      {/* Sits + closed reports — the actual record, not just counts */}
+      <div className="grid lg:grid-cols-2 gap-4 mb-4">
+        <Card className="overflow-hidden p-0">
+          <CardHeader
+            icon={Armchair} title="My Sits" subtitle={sits.avgMinutes != null ? `Averaging ${sits.avgMinutes} min each` : 'Recorded sit sessions'}
+          />
+          {sits.recent?.length ? (
+            <div className="divide-y divide-line/70">
+              {sits.recent.map((s) => (
+                <div key={s.id} className="flex items-center gap-3 px-5 py-2.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[13px] text-ink truncate">{s.player_name || s.player_identifier || 'Unnamed player'}</div>
+                    {s.reason && <div className="text-[11.5px] text-ink-3 truncate">{s.reason}</div>}
+                  </div>
+                  {s.outcome && <Badge tone={s.outcome === 'ban' ? 'danger' : s.outcome === 'no_action' ? 'neutral' : 'accent'}>{s.outcome.replace('_', ' ')}</Badge>}
+                  <span className="text-[11px] text-ink-3 shrink-0 w-16 text-right">
+                    {s.ended_at ? duration(s.duration_minutes) : 'open'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <CardBody><p className="text-[13px] text-ink-3">No sits recorded yet.</p></CardBody>
+          )}
+        </Card>
+
+        <Card className="overflow-hidden p-0">
+          <CardHeader icon={FileText} title="Reports I Closed" subtitle="Most recent first" />
+          {me.closedReports?.length ? (
+            <div className="divide-y divide-line/70">
+              {me.closedReports.map((r) => (
+                <div key={r.id} className="flex items-center gap-3 px-5 py-2.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[13px] text-ink truncate">{r.subject || `Report #${r.id}`}</div>
+                    {r.player_name && <div className="text-[11.5px] text-ink-3 truncate">{r.player_name}</div>}
+                  </div>
+                  <Badge tone={waitTone(r.close_minutes)}>{duration(r.close_minutes)}</Badge>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <CardBody><p className="text-[13px] text-ink-3">You have not closed any reports yet.</p></CardBody>
+          )}
+        </Card>
+      </div>
+
+      {/* Last month's KPIs, as entered by management */}
+      <Card className="overflow-hidden p-0 mb-6">
+        <CardHeader
+          icon={Target} title="Last Month's KPIs"
+          subtitle={kpis.month ? `Period ${kpis.month} · entered by management` : 'Entered by management at month end'}
+        />
+        {kpis.entries?.length ? (
+          <CardBody className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {kpis.entries.map((k) => (
+              <div key={k.metric} className="rounded-xl border border-line bg-elevated p-3">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-[12px] text-ink-2 truncate">{k.metric}</span>
+                  {k.met != null && <Badge tone={k.met ? 'success' : 'danger'}>{k.met ? 'met' : 'missed'}</Badge>}
+                </div>
+                <div className="text-[22px] font-bold tnum text-ink leading-tight mt-1">
+                  {k.actual ?? '—'}
+                  {k.target != null && <span className="text-[13px] text-ink-3 font-medium"> / {k.target}</span>}
+                </div>
+                {k.percent != null && (
+                  <div className="mt-2 h-1.5 rounded-full bg-hover overflow-hidden">
+                    <div
+                      className="h-full rounded-full"
+                      style={{
+                        width: `${Math.min(100, k.percent)}%`,
+                        background: k.met ? 'var(--green)' : 'var(--amber)',
+                      }}
+                    />
+                  </div>
+                )}
+                {k.note && <div className="text-[11px] text-ink-3 mt-1.5">{k.note}</div>}
+              </div>
+            ))}
+          </CardBody>
+        ) : (
+          <CardBody>
+            <p className="text-[13px] text-ink-3">
+              No KPIs recorded for {kpis.month || 'last month'} yet — management uploads these at month end.
+            </p>
+          </CardBody>
+        )}
+      </Card>
 
       <div className="grid lg:grid-cols-2 gap-4 mb-6">
         <Card className="overflow-hidden p-0">
@@ -171,78 +248,52 @@ export default function Dashboard() {
         </Card>
       </div>
 
-      {/* ── Queue — reports / flagged ─────────────────────────────────── */}
-      {has('queue') && (
+      {/* ── Report statistics — reports page ──────────────────────────── */}
+      {has('reportStats') && (
         <>
-          <SectionTitle icon={Inbox} title="The Queue" sub="What is waiting on staff right now" />
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 mb-4">
-            <StatCard icon={Inbox} tone={queue.openReports > 0 ? 'warning' : 'success'} value={num(queue.openReports)} label="Open Reports" sub="Not yet closed" />
-            {queue.unclaimedReports != null && (
-              <StatCard icon={UserX} tone={queue.unclaimedReports > 0 ? 'danger' : 'success'} value={num(queue.unclaimedReports)} label="Unclaimed" sub="Nobody has picked these up" />
-            )}
-            <StatCard icon={Flag} tone={queue.activeFlags > 0 ? 'warning' : 'neutral'} value={num(queue.activeFlags)} label="Active Flags" sub="Players needing review" />
+          <SectionTitle icon={TrendingUp} title="Report Statistics" sub={`Volume and close times over ${data?.days ?? 30} days`} />
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+            <StatCard icon={Inbox} tone="accent" value={num(rs.total)} label="Total Reports" sub={`${num(rs.thisMonth)} this month`} />
+            <StatCard icon={Clock} tone={waitTone(rs.avgCloseMinutes)} value={rs.avgCloseMinutes != null ? duration(rs.avgCloseMinutes) : '—'} label="Avg Close Time" sub="Across all staff" />
+            <StatCard icon={Timer} tone="success" value={rs.fastestMinutes != null ? duration(rs.fastestMinutes) : '—'} label="Fastest Close" sub={rs.slowestMinutes != null ? `slowest ${duration(rs.slowestMinutes)}` : ''} />
+            <StatCard icon={UserX} tone={rs.selfClosedPct > 25 ? 'warning' : 'neutral'} value={rs.selfClosedPct != null ? `${rs.selfClosedPct}%` : '—'} label="Self-Closed" sub="Closed without staff" />
           </div>
 
-          <Card className="overflow-hidden p-0 mb-6">
-            <CardHeader icon={Clock} title="Longest Waiting" subtitle="Oldest unresolved reports first" />
-            {queue.items?.length ? (
-              <div className="divide-y divide-line/70">
-                {queue.items.map((it) => (
-                  <button
-                    key={it.id} onClick={() => navigate(it.route)}
-                    className="w-full flex items-center gap-3 px-5 py-3 text-left hover:bg-hover transition-colors"
-                  >
-                    <IconTile icon={FileText} tone={waitTone(it.waitingMinutes)} size="sm" />
-                    <div className="min-w-0 flex-1">
-                      <div className="text-[13px] text-ink truncate">{it.title}</div>
-                      {it.player && <div className="text-[11.5px] text-ink-3 truncate">{it.player}</div>}
-                    </div>
-                    <Badge tone={waitTone(it.waitingMinutes)}>{duration(it.waitingMinutes)}</Badge>
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <CardBody><p className="text-[13px] text-ink-3">Queue is clear — nothing waiting.</p></CardBody>
-            )}
-          </Card>
-        </>
-      )}
-
-      {/* ── Moderation — sanctions page ───────────────────────────────── */}
-      {has('moderation') && (
-        <>
-          <SectionTitle icon={Gavel} title="Moderation" sub={`Disciplinary activity over ${data?.days ?? 30} days`} />
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 mb-4">
-            <StatCard icon={Gavel} tone="accent" value={num(mod.total)} label="Sanctions Issued" sub="All staff" />
-            <StatCard icon={Ban} tone={mod.activeBans > 0 ? 'danger' : 'neutral'} value={num(mod.activeBans)} label="Active Bans" sub="Currently enforced" />
-            <StatCard icon={Clock} tone={mod.expiringSoon > 0 ? 'warning' : 'neutral'} value={num(mod.expiringSoon)} label="Expiring Soon" sub="Next 24 hours" />
-          </div>
-
-          <div className="grid lg:grid-cols-2 gap-4 mb-6">
-            <Card className="overflow-hidden p-0">
-              <CardHeader icon={Gavel} title="Recent Sanctions" subtitle="Latest disciplinary actions" />
-              {mod.recent?.length ? (
-                <div className="divide-y divide-line/70">
-                  {mod.recent.map((s) => (
-                    <div key={s.id} className="flex items-center gap-3 px-5 py-2.5">
-                      <Badge tone={s.type === 'ban' ? 'danger' : s.type === 'warning' ? 'warning' : 'neutral'}>{s.type}</Badge>
-                      <span className="text-[13px] text-ink flex-1 truncate">{s.target_name || 'Unknown'}</span>
-                      <span className="text-[11px] text-ink-3 shrink-0">{s.issued_by}</span>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <CardBody><p className="text-[13px] text-ink-3">No sanctions recorded.</p></CardBody>
-              )}
-            </Card>
-
-            {mod.byDay?.length > 1 && (
+          <div className="grid lg:grid-cols-2 gap-4 mb-4">
+            {rs.byDay?.length > 1 && (
               <Card>
-                <CardHeader icon={Activity} title="Sanction Volume" subtitle="Per day across the window" />
-                <CardBody><Sparkline data={mod.byDay.map((d) => Number(d.count))} height={72} /></CardBody>
+                <CardHeader icon={TrendingUp} title="Daily Volume" subtitle="Reports submitted per day" />
+                <CardBody><Sparkline data={rs.byDay.map((d) => Number(d.count))} height={72} /></CardBody>
+              </Card>
+            )}
+            {rs.byHour?.some((h) => h.count > 0) && (
+              <Card>
+                <CardHeader icon={Clock} title="When Reports Arrive" subtitle="By hour of day — where cover is needed" />
+                <CardBody>
+                  <MiniBars
+                    data={rs.byHour.map((h) => h.count)}
+                    labels={rs.byHour.map((h) => (h.hour % 6 === 0 ? `${h.hour}h` : ''))}
+                  />
+                </CardBody>
               </Card>
             )}
           </div>
+
+          {rs.topClosers?.length > 0 && (
+            <Card className="overflow-hidden p-0 mb-6">
+              <CardHeader icon={ClipboardList} title="Who Is Closing Reports" subtitle="By volume, with average close time" />
+              <div className="divide-y divide-line/70">
+                {rs.topClosers.map((s) => (
+                  <div key={s.staff} className="flex items-center gap-3 px-5 py-2.5">
+                    <Avatar name={s.staff} size="sm" />
+                    <span className="text-[13px] text-ink flex-1 truncate">{s.staff}</span>
+                    <Badge tone={waitTone(Number(s.avg_min))}>{duration(Number(s.avg_min))}</Badge>
+                    <span className="text-[13px] tnum text-ink-2 w-10 text-right">{num(s.closed)}</span>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
         </>
       )}
 
@@ -270,7 +321,8 @@ export default function Dashboard() {
                       <div className="text-[13px] text-ink truncate">{s.username}</div>
                       <div className="text-[11px] text-ink-3">{titleCase(s.role)}</div>
                     </div>
-                    <span className="text-[13px] tnum text-ink-2">{num(s.actions)}</span>
+                    {s.sits > 0 && <Badge tone="accent">{num(s.sits)} sits</Badge>}
+                    <span className="text-[13px] tnum text-ink-2 w-10 text-right">{num(s.actions)}</span>
                   </div>
                 ))}
               </div>
@@ -339,6 +391,17 @@ export default function Dashboard() {
           )}
         </>
       )}
+    </div>
+  )
+}
+
+/** Compact figure in the hero strip. */
+function HeroStat({ value, label, sub }) {
+  return (
+    <div className="rounded-2xl border border-line bg-elevated/60 px-5 py-4 min-w-[120px]">
+      <div className="text-[30px] font-bold tnum leading-none text-ink">{value}</div>
+      <div className="text-[12px] text-ink-3 mt-1">{label}</div>
+      {sub && <div className="text-[11px] text-ink-3 opacity-70">{sub}</div>}
     </div>
   )
 }

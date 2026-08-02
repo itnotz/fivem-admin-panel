@@ -20,10 +20,8 @@ import Housing from '../pages/Housing.jsx'
 import Billing from '../pages/Billing.jsx'
 import Notifications from '../pages/Notifications.jsx'
 import Logs from '../pages/Logs.jsx'
-import ActivityLog from '../pages/ActivityLog.jsx'
 import PlayerDossier from '../pages/PlayerDossier.jsx'
 import StaffReport from '../pages/StaffReport.jsx'
-import Sanctions from '../pages/Sanctions.jsx'
 import SQLBrowser from '../pages/SQLBrowser.jsx'
 import QueryRunner from '../pages/QueryRunner.jsx'
 import ContentAudit from '../pages/ContentAudit.jsx'
@@ -54,10 +52,8 @@ const BUILT_PAGES = {
   '/billing': Billing,
   '/notifications': Notifications,
   '/logs': Logs,
-  '/activity': ActivityLog,
   '/dossier': PlayerDossier,
   '/staff-report': StaffReport,
-  '/sanctions': Sanctions,
   '/sql-browser': SQLBrowser,
   '/query-runner': QueryRunner,
   '/content-audit': ContentAudit,

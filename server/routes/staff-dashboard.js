@@ -3,6 +3,7 @@ const db = require('../db');
 const { authMiddleware, hasPage, hasCapability } = require('../middleware');
 const { hasColumns, pickColumn } = require('../lib/schema');
 const { listUsers } = require('../users');
+const { directionFor, meetsTarget, progressPercent } = require('../lib/kpi-metrics');
 
 const router = express.Router();
 
@@ -18,11 +19,10 @@ const router = express.Router();
  * This endpoint answers "what should *I* be doing right now", and composes
  * itself from the caller's page permissions:
  *
- *   me         always          personal accountability
- *   queue      reports/flagged what is waiting to be actioned
- *   moderation sanctions       recent disciplinary activity
- *   team       staff-report    how the team is performing
- *   health     sql-browser     database integrity
+ *   me          always        personal record — sits, closed reports, KPIs
+ *   reportStats reports       report volume and close-time statistics
+ *   team        staff-report  how the team is performing
+ *   health      sql-browser   database integrity
  *
  * A block the role cannot access is never computed and never sent — the
  * filtering is server-side, so the client cannot reveal it by inspecting the
@@ -57,9 +57,9 @@ const reportNameCol = () => pickColumn('apollo_reports', ['reporter_name', 'play
 async function meBlock(username, days) {
   const out = {
     actions: 0, edits: 0, deletes: 0,
-    sanctions: 0, reportsClosed: 0,
-    avgCloseMinutes: null, activeDays: 0, lastActive: null,
-    recent: [],
+    reportsClosed: 0, avgCloseMinutes: null,
+    activeDays: 0, lastActive: null,
+    recent: [], closedReports: [],
   };
 
   if (await hasColumns('staff_audit_logs', ['performed_by', 'action', 'created_at'])) {
@@ -88,15 +88,6 @@ async function meBlock(username, days) {
     `, [username]);
   }
 
-  if (await hasColumns('sanctions', ['issued_by', 'created_at'])) {
-    const [row] = await safe(
-      `SELECT COUNT(*) AS n FROM sanctions
-       WHERE issued_by = ? AND created_at >= DATE_SUB(NOW(), INTERVAL ? DAY)`,
-      [username, days]
-    );
-    out.sanctions = num(row?.n);
-  }
-
   if (await hasColumns('apollo_reports', ['closed_by_name', 'closed_at'])) {
     const [row] = await safe(`
       SELECT COUNT(*) AS n,
@@ -107,88 +98,145 @@ async function meBlock(username, days) {
     `, [username, days]);
     out.reportsClosed = num(row?.n);
     out.avgCloseMinutes = row?.avg_min != null ? Number(row.avg_min) : null;
-  }
 
-  return out;
-}
-
-/** What is waiting to be actioned right now. */
-async function queueBlock(canSeeReports, canSeeFlagged) {
-  const out = { openReports: 0, unclaimedReports: 0, oldestOpenMinutes: null, activeFlags: 0, items: [] };
-
-  if (canSeeReports && await hasColumns('apollo_reports', ['id', 'created_at', 'closed_at'])) {
-    const hasClaimed = await hasColumns('apollo_reports', ['claimed_by_name']);
-    const [row] = await safe(`
-      SELECT COUNT(*) AS open_n,
-             ${hasClaimed ? "SUM(claimed_by_name IS NULL OR claimed_by_name = '')" : 'NULL'} AS unclaimed_n,
-             MAX(TIMESTAMPDIFF(MINUTE, created_at, NOW())) AS oldest_min
-      FROM apollo_reports WHERE closed_at IS NULL
-    `);
-    out.openReports = num(row?.open_n);
-    out.unclaimedReports = row?.unclaimed_n == null ? null : num(row.unclaimed_n);
-    out.oldestOpenMinutes = row?.oldest_min == null ? null : num(row.oldest_min);
-
+    // The reports themselves, not just the count — staff want to see what
+    // they actually handled.
     const idCol = await reportIdCol();
     const nameCol = await reportNameCol();
     const subjectCol = await pickColumn('apollo_reports', ['subject', 'message']);
-    if (idCol) {
-      const rows = await safe(`
-        SELECT id,
-               ${nameCol ? `\`${nameCol}\`` : 'NULL'} AS player_name,
-               \`${idCol}\` AS identifier,
-               ${subjectCol ? `\`${subjectCol}\`` : 'NULL'} AS subject,
-               created_at,
-               TIMESTAMPDIFF(MINUTE, created_at, NOW()) AS waiting_minutes
-        FROM apollo_reports WHERE closed_at IS NULL
-        ORDER BY created_at ASC LIMIT 6
-      `);
-      out.items = rows.map((r) => ({
-        kind: 'report',
-        id: r.id,
-        title: r.subject || `Report #${r.id}`,
-        player: r.player_name,
-        identifier: r.identifier,
-        waitingMinutes: num(r.waiting_minutes),
-        route: '/reports',
-      }));
-    }
+    out.closedReports = await safe(`
+      SELECT id,
+             ${nameCol ? `\`${nameCol}\`` : 'NULL'} AS player_name,
+             ${idCol ? `\`${idCol}\`` : 'NULL'} AS identifier,
+             ${subjectCol ? `\`${subjectCol}\`` : 'NULL'} AS subject,
+             created_at, closed_at,
+             TIMESTAMPDIFF(MINUTE, created_at, closed_at) AS close_minutes
+      FROM apollo_reports
+      WHERE closed_by_name = ? AND closed_at IS NOT NULL
+      ORDER BY closed_at DESC LIMIT 8
+    `, [username]);
   }
 
-  if (canSeeFlagged && await hasColumns('flagged_users', ['flagged'])) {
-    const [row] = await safe(`SELECT COUNT(*) AS n FROM flagged_users WHERE flagged IN (1, 2)`);
-    out.activeFlags = num(row?.n);
+  // ── Sits (panel-owned table) ──
+  out.sits = { total: 0, avgMinutes: null, openSits: 0, recent: [] };
+  const [sitRow] = await safe(`
+    SELECT COUNT(*) AS total,
+           SUM(ended_at IS NULL) AS open_sits,
+           ROUND(AVG(TIMESTAMPDIFF(MINUTE, started_at, ended_at)), 1) AS avg_min
+    FROM staff_sits
+    WHERE staff_username = ? AND started_at >= DATE_SUB(NOW(), INTERVAL ? DAY)
+  `, [username, days]);
+  if (sitRow) {
+    out.sits.total = num(sitRow.total);
+    out.sits.openSits = num(sitRow.open_sits);
+    out.sits.avgMinutes = sitRow.avg_min == null ? null : Number(sitRow.avg_min);
   }
+  out.sits.recent = await safe(`
+    SELECT id, player_name, player_identifier, reason, outcome,
+           started_at, ended_at,
+           TIMESTAMPDIFF(MINUTE, started_at, ended_at) AS duration_minutes
+    FROM staff_sits WHERE staff_username = ?
+    ORDER BY started_at DESC LIMIT 8
+  `, [username]);
+
+  // ── Last month's KPIs, as entered by management ──
+  const d = new Date();
+  const prev = new Date(d.getFullYear(), d.getMonth() - 1, 1);
+  const period = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}`;
+  const kpiRows = await safe(
+    `SELECT metric, target, actual, note FROM staff_kpis
+     WHERE username = ? AND period_month = ? ORDER BY metric`,
+    [username, period]
+  );
+  out.kpis = {
+    month: period,
+    entries: kpiRows.map((k) => {
+      const target = k.target == null ? null : Number(k.target);
+      const actual = k.actual == null ? null : Number(k.actual);
+      return {
+        metric: k.metric,
+        target,
+        actual,
+        // Whether a bigger or smaller number is better is a property of the
+        // metric — see config/kpi-metrics.json.
+        direction: directionFor(k.metric),
+        percent: progressPercent(actual, target, k.metric),
+        met: meetsTarget(actual, target, k.metric),
+        note: k.note,
+      };
+    }),
+  };
 
   return out;
 }
 
-/** Recent disciplinary activity across the server. */
-async function moderationBlock(days) {
-  const out = { total: 0, activeBans: 0, expiringSoon: 0, recent: [], byDay: [] };
-  if (!(await hasColumns('sanctions', ['type', 'status', 'created_at']))) return out;
+/**
+ * Report statistics.
+ *
+ * Volume and close-time analysis rather than a live queue: reports on this
+ * server close as soon as the page refreshes, so an "open reports" counter
+ * would sit at zero and tell nobody anything. What is useful is how many come
+ * in, how fast they get dealt with, and when they arrive.
+ */
+async function reportStatsBlock(days) {
+  const out = {
+    total: 0, inWindow: 0, today: 0, thisMonth: 0,
+    avgCloseMinutes: null, fastestMinutes: null, slowestMinutes: null,
+    selfClosedPct: null, byDay: [], byHour: [], topClosers: [],
+  };
+  if (!(await hasColumns('apollo_reports', ['id', 'created_at', 'closed_at']))) return out;
 
   const [row] = await safe(`
     SELECT COUNT(*) AS total,
-           SUM(type = 'ban' AND status = 'active') AS active_bans,
-           SUM(status = 'active' AND expires_at IS NOT NULL
-               AND expires_at BETWEEN NOW() AND NOW() + INTERVAL 24 HOUR) AS expiring
-    FROM sanctions WHERE created_at >= DATE_SUB(NOW(), INTERVAL ? DAY)
+           SUM(created_at >= DATE_SUB(NOW(), INTERVAL ? DAY)) AS in_window,
+           SUM(DATE(created_at) = CURDATE()) AS today,
+           SUM(YEAR(created_at) = YEAR(CURDATE()) AND MONTH(created_at) = MONTH(CURDATE())) AS this_month,
+           ROUND(AVG(CASE WHEN closed_at IS NOT NULL
+                     THEN TIMESTAMPDIFF(MINUTE, created_at, closed_at) END), 1) AS avg_min,
+           MIN(CASE WHEN closed_at IS NOT NULL THEN TIMESTAMPDIFF(MINUTE, created_at, closed_at) END) AS fastest,
+           MAX(CASE WHEN closed_at IS NOT NULL THEN TIMESTAMPDIFF(MINUTE, created_at, closed_at) END) AS slowest,
+           SUM(closed_by_name = '(Self-Closed)') AS self_closed
+    FROM apollo_reports
   `, [days]);
-  out.total = num(row?.total);
-  out.activeBans = num(row?.active_bans);
-  out.expiringSoon = num(row?.expiring);
 
-  out.recent = await safe(`
-    SELECT s.id, s.type, s.reason, s.issued_by, s.status, s.created_at,
-           NULLIF(TRIM(CONCAT(COALESCE(u.firstname,''),' ',COALESCE(u.lastname,''))),'') AS target_name
-    FROM sanctions s LEFT JOIN users u ON u.identifier = s.identifier
-    ORDER BY s.created_at DESC LIMIT 6
-  `);
+  if (row) {
+    out.total = num(row.total);
+    out.inWindow = num(row.in_window);
+    out.today = num(row.today);
+    out.thisMonth = num(row.this_month);
+    out.avgCloseMinutes = row.avg_min == null ? null : Number(row.avg_min);
+    out.fastestMinutes = row.fastest == null ? null : num(row.fastest);
+    out.slowestMinutes = row.slowest == null ? null : num(row.slowest);
+    out.selfClosedPct = out.total
+      ? Math.round((num(row.self_closed) / out.total) * 1000) / 10
+      : null;
+  }
 
   out.byDay = await safe(`
     SELECT DATE(created_at) AS day, COUNT(*) AS count
-    FROM sanctions WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL ? DAY)
+    FROM apollo_reports WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL ? DAY)
     GROUP BY DATE(created_at) ORDER BY day
+  `, [days]);
+
+  const hourRows = await safe(`
+    SELECT HOUR(created_at) AS hour, COUNT(*) AS count
+    FROM apollo_reports WHERE created_at >= DATE_SUB(NOW(), INTERVAL ? DAY)
+    GROUP BY HOUR(created_at)
+  `, [days]);
+  // Fill gaps so the chart always renders 24 bars.
+  out.byHour = Array.from({ length: 24 }, (_, h) => ({
+    hour: h,
+    count: num(hourRows.find((r) => num(r.hour) === h)?.count),
+  }));
+
+  out.topClosers = await safe(`
+    SELECT closed_by_name AS staff, COUNT(*) AS closed,
+           ROUND(AVG(TIMESTAMPDIFF(MINUTE, created_at, closed_at)), 1) AS avg_min
+    FROM apollo_reports
+    WHERE closed_at IS NOT NULL AND closed_by_name IS NOT NULL
+      AND closed_by_name != '(Self-Closed)'
+      AND closed_at >= DATE_SUB(NOW(), INTERVAL ? DAY)
+    GROUP BY closed_by_name ORDER BY closed DESC LIMIT 6
   `, [days]);
 
   return out;
@@ -210,14 +258,12 @@ async function teamBlock(days) {
     audit = new Map(rows.map((r) => [String(r.performed_by).toLowerCase(), r]));
   }
 
-  let sanctions = new Map();
-  if (await hasColumns('sanctions', ['issued_by', 'created_at'])) {
-    const rows = await safe(`
-      SELECT issued_by, COUNT(*) AS n FROM sanctions
-      WHERE created_at >= DATE_SUB(NOW(), INTERVAL ? DAY) GROUP BY issued_by
-    `, [days]);
-    sanctions = new Map(rows.map((r) => [String(r.issued_by).toLowerCase(), num(r.n)]));
-  }
+  // Sits per staff member — the panel-owned measure of front-line work.
+  const sitRows = await safe(`
+    SELECT staff_username, COUNT(*) AS n FROM staff_sits
+    WHERE started_at >= DATE_SUB(NOW(), INTERVAL ? DAY) GROUP BY staff_username
+  `, [days]);
+  const sits = new Map(sitRows.map((r) => [String(r.staff_username).toLowerCase(), num(r.n)]));
 
   const rows = roster.map((u) => {
     const key = u.username.toLowerCase();
@@ -227,7 +273,7 @@ async function teamBlock(days) {
       role: u.role,
       disabled: u.disabled,
       actions: num(a?.actions),
-      sanctions: sanctions.get(key) || 0,
+      sits: sits.get(key) || 0,
       lastActive: a?.last_active || null,
     };
   });
@@ -276,8 +322,6 @@ router.get('/staff', authMiddleware, async (req, res) => {
 
   try {
     const canReports  = hasPage(role, 'reports');
-    const canFlagged  = hasPage(role, 'flagged');
-    const canSanctions = hasPage(role, 'sanctions');
     const canTeam     = hasPage(role, 'staff-report');
     // Database integrity is a technical concern — gate it on the SQL browser
     // rather than content-audit, so moderation roles aren't shown schema noise.
@@ -294,13 +338,9 @@ router.get('/staff', authMiddleware, async (req, res) => {
     payload.me = await meBlock(username, days);
     payload.blocks.push('me');
 
-    if (canReports || canFlagged) {
-      payload.queue = await queueBlock(canReports, canFlagged);
-      payload.blocks.push('queue');
-    }
-    if (canSanctions) {
-      payload.moderation = await moderationBlock(days);
-      payload.blocks.push('moderation');
+    if (canReports) {
+      payload.reportStats = await reportStatsBlock(days);
+      payload.blocks.push('reportStats');
     }
     if (canTeam) {
       payload.team = await teamBlock(days);

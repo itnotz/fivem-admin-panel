@@ -101,33 +101,6 @@ export const TOURS = {
     ],
   },
 
-  // ── Sanctions ───────────────────────────────────────────────────────────
-  '/sanctions': {
-    label: 'Sanctions tour',
-    steps: [
-      {
-        target: 'body',
-        placement: 'center',
-        title: 'Sanctions',
-        content:
-          'Bans, warnings, kicks and verbals across the server, with who issued them and when they expire.',
-        disableBeacon: true,
-      },
-      {
-        target: '[data-tour="stat-cards"]',
-        title: 'Current state',
-        content:
-          'Active bans and warnings at a glance, plus anything expiring in the next 24 hours so nothing lapses unnoticed.',
-      },
-      {
-        target: '[data-tour="data-table"]',
-        title: 'The record',
-        content:
-          'Edit a sanction to correct its reason or duration, or revoke one to lift it early. Both are written to the audit log.',
-      },
-    ],
-  },
-
   // ── SQL Browser ─────────────────────────────────────────────────────────
   '/sql-browser': {
     label: 'SQL Browser tour',

@@ -40,7 +40,11 @@ export default function PlayerProfile() {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const toast = useToast()
-  const { canEdit, canDelete } = usePermissions()
+  // Each control asks for the specific action it performs, so a role can be
+  // allowed to fix a job without also being able to adjust balances.
+  const { can } = usePermissions()
+  const canEdit = can('character.edit')
+  const canDelete = can('character.delete')
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') || 'overview'
   const setTab = (t) => setParams({ tab: t }, { replace: true })
@@ -164,7 +168,7 @@ export default function PlayerProfile() {
               <Button variant="secondary" className="w-full justify-center"><MoreHorizontal className="size-4" /> More Actions <ChevronDown className="size-3.5 opacity-70" /></Button>
             }>
               <DropdownItem icon={Copy} onSelect={() => copy(id)}>Copy Identifier</DropdownItem>
-              {canEdit && <DropdownItem icon={Ban} onSelect={() => disableMut.mutate()}>{p.disabled ? 'Enable Character' : 'Disable Character'}</DropdownItem>}
+              {can('character.disable') && <DropdownItem icon={Ban} onSelect={() => disableMut.mutate()}>{p.disabled ? 'Enable Character' : 'Disable Character'}</DropdownItem>}
               {canDelete && <><DropdownSeparator /><DropdownItem icon={Trash2} danger onSelect={() => setDelOpen(true)}>Delete Character</DropdownItem></>}
             </Dropdown>
           </div>
@@ -176,11 +180,11 @@ export default function PlayerProfile() {
         <SearchInput value={tabSearch} onChange={(e) => setTabSearch(e.target.value)} placeholder={`Search ${tabs.find((t) => t.key === tab)?.label || 'tab'}…`} wrapClass="mb-4 max-w-[360px]" />
       )}
 
-      {tab === 'overview' && <OverviewTab p={p} accounts={accounts} netWorth={netWorth} sm={sm} id={id} canEdit={canEdit} onSaved={invalidate} editMode={editMode} setEditMode={setEditMode} vehiclesQ={vehicles} housesQ={houses} flags={flags} setTab={setTab} />}
-      {tab === 'inventory' && <InventoryTab p={p} canEdit={canEdit} id={id} onSaved={invalidate} search={tabSearch} />}
-      {tab === 'vehicles' && <VehiclesTab q={fq(vehicles)} canEdit={canEdit} canDelete={canDelete} id={id} onSaved={() => qc.invalidateQueries({ queryKey: ['player', id, 'vehicles'] })} />}
+      {tab === 'overview' && <OverviewTab p={p} accounts={accounts} netWorth={netWorth} sm={sm} id={id} canEdit={canEdit} canEditMoney={can('character.money')} onSaved={invalidate} editMode={editMode} setEditMode={setEditMode} vehiclesQ={vehicles} housesQ={houses} flags={flags} setTab={setTab} />}
+      {tab === 'inventory' && <InventoryTab p={p} canEdit={can('character.inventory')} id={id} onSaved={invalidate} search={tabSearch} />}
+      {tab === 'vehicles' && <VehiclesTab q={fq(vehicles)} canEdit={can('character.vehicles')} canDelete={can('character.vehicles')} id={id} onSaved={() => qc.invalidateQueries({ queryKey: ['player', id, 'vehicles'] })} />}
       {tab === 'properties' && <PropertiesTab q={fq(houses)} />}
-      {tab === 'financials' && <TransactionsTab q={fq(txns)} canEdit={canEdit} id={id} onSaved={() => qc.invalidateQueries({ queryKey: ['player', id, 'transactions'] })} />}
+      {tab === 'financials' && <TransactionsTab q={fq(txns)} canEdit={can('character.transactions')} id={id} onSaved={() => qc.invalidateQueries({ queryKey: ['player', id, 'transactions'] })} />}
       {tab === 'connections' && <ConnectionsTab q={fq(idents)} copy={copy} playerIds={sm.playerIdentifiers} />}
       {tab === 'auditlog' && <AuditTab q={fq(audit)} />}
 
@@ -249,7 +253,7 @@ function FinanceDonut({ accounts, netWorth }) {
 }
 
 /* ── Overview ── */
-function OverviewTab({ p, accounts, netWorth, sm, id, canEdit, onSaved, editMode, setEditMode, vehiclesQ, housesQ, flags, setTab }) {
+function OverviewTab({ p, accounts, netWorth, sm, id, canEdit, canEditMoney, onSaved, editMode, setEditMode, vehiclesQ, housesQ, flags, setTab }) {
   // Flags now live on the Flagged Players page rather than a tab here.
   const navigate = useNavigate()
   const toast = useToast()
@@ -372,7 +376,7 @@ function OverviewTab({ p, accounts, netWorth, sm, id, canEdit, onSaved, editMode
       {/* Column 2 — financials + vehicles */}
       <div className="flex flex-col gap-5">
         <Card className="p-0">
-          <CardHeader icon={Wallet} title="Financial Overview" subtitle="Account composition" aside={canEdit && (editMode
+          <CardHeader icon={Wallet} title="Financial Overview" subtitle="Account composition" aside={canEditMoney && (editMode
             ? <div className="flex gap-1.5"><IconButton size="sm" disabled={saveAll.isPending} onClick={() => saveAll.mutate()} aria-label="Save"><Check className="size-4 text-success" /></IconButton><IconButton size="sm" onClick={() => setEditMode(false)} aria-label="Cancel"><X className="size-4" /></IconButton></div>
             : <IconButton size="sm" onClick={() => setEditMode(true)} aria-label="Edit"><Pencil className="size-4" /></IconButton>)} />
           <CardBody>

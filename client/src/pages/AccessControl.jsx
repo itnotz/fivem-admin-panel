@@ -223,16 +223,84 @@ function RolesEditor({ perms, roles, staff, canEdit, qc, toast }) {
   const [selected, setSelected] = useState(roles[0]?.key)
   const [draft, setDraft] = useState(null)
   const def = perms[selected]
-  const working = draft && draft._role === selected ? draft : { _role: selected, ...def, pages: [...(def?.pages || [])] }
+
+  // The action catalogue is served by the API rather than hardcoded here, so
+  // adding an action server-side makes it appear as a toggle automatically.
+  const { data: actionData } = useQuery({
+    queryKey: ['permission-actions'],
+    queryFn: () => api.get('/permissions/actions').then((r) => r.data),
+  })
+  const actionGroups = actionData?.groups || []
+  const allActions = actionGroups.flatMap((g) => g.actions)
+
+  const working = draft && draft._role === selected ? draft : {
+    _role: selected,
+    ...def,
+    pages: [...(def?.pages || [])],
+    pagesWrite: [...(def?.pagesWrite || [])],
+    actions: [...(def?.actions || [])],
+  }
 
   const saveMut = useMutation({
     mutationFn: (next) => api.put('/permissions', next),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['permissions'] }); toast.success('Permissions saved'); setDraft(null) },
     onError: (e) => toast.error(errMsg(e)),
   })
-  const dirty = draft && JSON.stringify({ ...def, pages: [...(def?.pages || [])].sort() }) !== JSON.stringify({ ...stripMeta(draft), pages: [...(draft.pages || [])].sort() })
 
-  const togglePage = (key) => { const has = working.pages.includes(key); setDraft({ ...working, pages: has ? working.pages.filter((p) => p !== key) : [...working.pages, key] }) }
+  const norm = (r) => JSON.stringify({
+    ...stripMeta(r),
+    pages: [...(r?.pages || [])].sort(),
+    pagesWrite: [...(r?.pagesWrite || [])].sort(),
+    actions: [...(r?.actions || [])].sort(),
+  })
+  const dirty = draft && norm(def) !== norm(draft)
+
+  const canReadPage  = (key) => working.pages.includes(key)
+  const canWritePage = (key) => (working.pagesWrite || []).includes(key)
+
+  /**
+   * Revoking read has to cascade: leaving a write flag or an action behind for
+   * a page the role can no longer open would be dead config that reappears the
+   * moment read is granted again.
+   */
+  const togglePage = (key) => {
+    if (canReadPage(key)) {
+      setDraft({
+        ...working,
+        pages: working.pages.filter((p) => p !== key),
+        pagesWrite: (working.pagesWrite || []).filter((p) => p !== key),
+        actions: (working.actions || []).filter((a) => allActions.find((x) => x.key === a)?.page !== key),
+      })
+    } else {
+      setDraft({ ...working, pages: [...working.pages, key] })
+    }
+  }
+
+  const togglePageWrite = (key) => {
+    if (canWritePage(key)) {
+      setDraft({
+        ...working,
+        pagesWrite: working.pagesWrite.filter((p) => p !== key),
+        actions: (working.actions || []).filter((a) => allActions.find((x) => x.key === a)?.page !== key),
+      })
+    } else {
+      // Granting write implies read.
+      setDraft({
+        ...working,
+        pages: canReadPage(key) ? working.pages : [...working.pages, key],
+        pagesWrite: [...(working.pagesWrite || []), key],
+      })
+    }
+  }
+
+  const toggleAction = (key) => {
+    const has = (working.actions || []).includes(key)
+    setDraft({
+      ...working,
+      actions: has ? working.actions.filter((a) => a !== key) : [...(working.actions || []), key],
+    })
+  }
+
   const toggleCap = (key) => setDraft({ ...working, [key]: !working[key] })
   const setField = (k, v) => setDraft({ ...working, [k]: v })
   const save = () => { const next = { ...perms, [selected]: stripMeta(working) }; saveMut.mutate(next) }
@@ -271,21 +339,95 @@ function RolesEditor({ perms, roles, staff, canEdit, qc, toast }) {
               </CardBody>
             </Card>
             <Card className="p-0">
-              <CardHeader title="Page Access" aside={<span className="text-[12px] text-ink-3">{working.pages.length}/{PAGE_GROUPS.reduce((a, g) => a + g.pages.length, 0)}</span>} />
+              <CardHeader
+                title="Page Access"
+                subtitle="View lets a role open the page; Edit lets it change what is there"
+                aside={<span className="text-[12px] text-ink-3">{working.pages.length} view · {(working.pagesWrite || []).length} edit</span>}
+              />
               <CardBody className="flex flex-col gap-4">
+                <div className="flex items-center justify-end gap-6 pr-1 text-[10px] font-bold uppercase tracking-wide text-ink-3">
+                  <span className="w-9 text-center">View</span>
+                  <span className="w-9 text-center">Edit</span>
+                </div>
                 {PAGE_GROUPS.map((grp) => (
                   <div key={grp.label}>
                     <div className="text-[10.5px] font-bold uppercase tracking-wide text-ink-3 mb-2">{grp.label}</div>
                     <div className="flex flex-col gap-1.5">
                       {grp.pages.map((p) => (
-                        <label key={p.key} className={cn('flex items-center justify-between rounded-xl border p-2.5 cursor-pointer', working.pages.includes(p.key) ? 'border-accent/30 bg-accent-soft/40' : 'border-line')}>
-                          <span><span className="text-[13px] font-medium text-ink">{p.label}</span><span className="text-[11px] text-ink-3 mono ml-2">/{p.key}</span></span>
-                          <Toggle checked={working.pages.includes(p.key)} onCheckedChange={() => canEdit && togglePage(p.key)} disabled={!canEdit} />
-                        </label>
+                        <div key={p.key} className={cn('flex items-center justify-between rounded-xl border p-2.5', canReadPage(p.key) ? 'border-accent/30 bg-accent-soft/40' : 'border-line')}>
+                          <span className="min-w-0">
+                            <span className="text-[13px] font-medium text-ink">{p.label}</span>
+                            <span className="text-[11px] text-ink-3 mono ml-2">/{p.key}</span>
+                          </span>
+                          <span className="flex items-center gap-6 shrink-0">
+                            <span className="w-9 grid place-items-center">
+                              <Toggle checked={canReadPage(p.key)} onCheckedChange={() => canEdit && togglePage(p.key)} disabled={!canEdit} />
+                            </span>
+                            <span className="w-9 grid place-items-center">
+                              <Toggle checked={canWritePage(p.key)} onCheckedChange={() => canEdit && togglePageWrite(p.key)} disabled={!canEdit} />
+                            </span>
+                          </span>
+                        </div>
                       ))}
                     </div>
                   </div>
                 ))}
+              </CardBody>
+            </Card>
+
+            {/* Fine-grained actions. Only offered for pages the role can edit —
+                an action on a page it cannot write to would do nothing. */}
+            <Card className="p-0">
+              <CardHeader
+                title="Actions"
+                subtitle="Break a page down into individual operations"
+                aside={<span className="text-[12px] text-ink-3">{(working.actions || []).length} on</span>}
+              />
+              <CardBody className="flex flex-col gap-4">
+                {actionGroups.length === 0 && <p className="text-[13px] text-ink-3">Loading actions…</p>}
+                {actionGroups.map((grp) => {
+                  const available = grp.actions.filter((a) => canWritePage(a.page))
+                  return (
+                    <div key={grp.name}>
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-[10.5px] font-bold uppercase tracking-wide text-ink-3">{grp.name}</span>
+                        {available.length === 0 && (
+                          <span className="text-[10.5px] text-ink-3">needs edit access</span>
+                        )}
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        {grp.actions.map((a) => {
+                          const usable = canWritePage(a.page)
+                          const on = (working.actions || []).includes(a.key)
+                          return (
+                            <div
+                              key={a.key}
+                              className={cn(
+                                'flex items-center justify-between rounded-xl border p-2.5',
+                                !usable ? 'border-line opacity-40'
+                                  : on ? 'border-accent/30 bg-accent-soft/40' : 'border-line'
+                              )}
+                            >
+                              <span className="min-w-0 pr-3">
+                                <span className="text-[13px] font-medium text-ink flex items-center gap-2 flex-wrap">
+                                  {a.label}
+                                  {a.sensitive && <Badge tone="danger">Sensitive</Badge>}
+                                  {a.destructive && <Badge tone="warning">Destructive</Badge>}
+                                </span>
+                                <span className="block text-[11.5px] text-ink-3">{a.desc}</span>
+                              </span>
+                              <Toggle
+                                checked={on && usable}
+                                onCheckedChange={() => canEdit && usable && toggleAction(a.key)}
+                                disabled={!canEdit || !usable}
+                              />
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )
+                })}
               </CardBody>
             </Card>
           </div>

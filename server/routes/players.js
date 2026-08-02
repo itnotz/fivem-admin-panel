@@ -1,6 +1,6 @@
 const express = require('express');
 const db = require('../db');
-const { authMiddleware, requirePage, requirePageWrite, requireCapability, requireAction } = require('../middleware');
+const { authMiddleware, requirePage, requirePageWrite, requireAction, hasAction } = require('../middleware');
 const { hasColumns, pickColumn } = require('../lib/schema');
 
 const router = express.Router();
@@ -437,12 +437,41 @@ router.get('/:identifier/identifiers', authMiddleware, async (req, res) => {
   }
 });
 
+/** Loose equality for form values: null, undefined and '' all mean "unset". */
+function sameValue(a, b) {
+  const norm = (v) => {
+    if (v === null || v === undefined) return '';
+    if (v instanceof Date) return v.toISOString().slice(0, 10);
+    return String(v).trim();
+  };
+  return norm(a) === norm(b);
+}
+
 // PUT /api/players/:identifier/character
-router.put('/:identifier/character', authMiddleware, requireAction('character.edit'), async (req, res) => {
+//
+// One endpoint writes three separately-grantable groups of fields, so the
+// permission check is per-field rather than per-route: whichever groups the
+// request actually changes are the ones it needs rights for. Submitting a form
+// with a field untouched therefore never trips a permission the caller lacks.
+router.put('/:identifier/character', authMiddleware, requirePageWrite('players'), async (req, res) => {
   const { identifier } = req.params;
   const { firstname, lastname, dateofbirth, sex, height, phone_number, last_property } = req.body;
   try {
     const [[row]] = await db.query('SELECT firstname, lastname, dateofbirth, sex, height, phone_number, last_property FROM users WHERE identifier = ?', [identifier]);
+    if (!row) return res.status(404).json({ error: 'Character not found' });
+
+    const needed = new Set();
+    if (!sameValue(firstname, row.firstname) || !sameValue(lastname, row.lastname)) needed.add('character.rename');
+    if (!sameValue(last_property, row.last_property)) needed.add('character.address');
+    if (!sameValue(dateofbirth, row.dateofbirth) || !sameValue(sex, row.sex) ||
+        !sameValue(height, row.height) || !sameValue(phone_number, row.phone_number)) needed.add('character.details');
+
+    for (const action of needed) {
+      if (!hasAction(req.user?.role, action)) {
+        return res.status(403).json({ error: `Your role cannot change that field (${action})` });
+      }
+    }
+
     req.auditBefore = { firstname: row?.firstname, lastname: row?.lastname, dateofbirth: row?.dateofbirth, sex: row?.sex, height: row?.height, phone_number: row?.phone_number, last_property: row?.last_property };
     const newFirstname = firstname || row?.firstname;
     const newLastname = lastname || row?.lastname;

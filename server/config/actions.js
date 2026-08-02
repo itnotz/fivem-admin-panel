@@ -23,7 +23,11 @@
 
 const ACTIONS = [
   // ── Characters ──────────────────────────────────────────────────────
-  { key: 'character.edit',         page: 'players', group: 'Characters', label: 'Edit details',        desc: 'Name, date of birth, height, sex' },
+  // Renaming is split from the other identity fields: changing who a character
+  // *is* carries different weight to correcting their height, and staff teams
+  // usually want those granted separately.
+  { key: 'character.rename',       page: 'players', group: 'Characters', label: 'Change name',         desc: 'First and last name' },
+  { key: 'character.details',      page: 'players', group: 'Characters', label: 'Edit details',        desc: 'Date of birth, gender, height, phone number' },
   { key: 'character.job',          page: 'players', group: 'Characters', label: 'Change job',          desc: 'Job and grade, including secondary jobs' },
   { key: 'character.address',      page: 'players', group: 'Characters', label: 'Change address',      desc: 'Assigned property address' },
   { key: 'character.inventory',    page: 'players', group: 'Characters', label: 'Edit inventory',      desc: 'Add, amend or remove carried items' },

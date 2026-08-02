@@ -43,7 +43,10 @@ export default function PlayerProfile() {
   // Each control asks for the specific action it performs, so a role can be
   // allowed to fix a job without also being able to adjust balances.
   const { can } = usePermissions()
-  const canEdit = can('character.edit')
+  // "Edit Player" opens the form; the individual fields gate themselves, so it
+  // only needs *some* editable field to be worth showing.
+  const canEdit = can('character.rename') || can('character.details') ||
+    can('character.job') || can('character.address') || can('character.group')
   const canDelete = can('character.delete')
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') || 'overview'
@@ -256,6 +259,7 @@ function FinanceDonut({ accounts, netWorth }) {
 function OverviewTab({ p, accounts, netWorth, sm, id, canEdit, canEditMoney, onSaved, editMode, setEditMode, vehiclesQ, housesQ, flags, setTab }) {
   // Flags now live on the Flagged Players page rather than a tab here.
   const navigate = useNavigate()
+  const { can } = usePermissions()
   const toast = useToast()
   const [charForm, setCharForm] = useState({})
   const [moneyForm, setMoneyForm] = useState({})
@@ -289,20 +293,23 @@ function OverviewTab({ p, accounts, netWorth, sm, id, canEdit, canEditMoney, onS
 
   const age = (() => { const d = p.dateofbirth ? new Date(p.dateofbirth) : null; return d && !Number.isNaN(d.getTime()) ? Math.floor((Date.now() - d.getTime()) / 31557600000) : null })()
 
+  // `action` names the permission each field needs. A field the role cannot
+  // change renders read-only even in edit mode, so the form matches what the
+  // API will actually accept rather than failing on save.
   const charFields = [
-    { k: 'firstname', label: 'First Name', edit: true },
-    { k: 'job', label: 'Job', edit: true, display: () => titleCase(p.job || 'unemployed') },
-    { k: 'lastname', label: 'Last Name', edit: true },
-    { k: 'group', label: 'Group', edit: true, display: () => titleCase(p.group || p.group_name || 'user') },
-    { k: 'dateofbirth', label: age != null ? `Date of Birth · ${age}y` : 'Date of Birth', edit: true },
-    { k: 'last_property', label: 'Last Property', edit: true },
-    { k: 'sex', label: 'Gender', edit: true, display: (v) => titleCase(v || '') || '—' },
-    { k: 'job_grade', label: 'Grade', edit: true, type: 'number', display: () => p.job_grade ?? 0 },
+    { k: 'firstname', label: 'First Name', edit: true, action: 'character.rename' },
+    { k: 'job', label: 'Job', edit: true, action: 'character.job', display: () => titleCase(p.job || 'unemployed') },
+    { k: 'lastname', label: 'Last Name', edit: true, action: 'character.rename' },
+    { k: 'group', label: 'Group', edit: true, action: 'character.group', display: () => titleCase(p.group || p.group_name || 'user') },
+    { k: 'dateofbirth', label: age != null ? `Date of Birth · ${age}y` : 'Date of Birth', edit: true, action: 'character.details' },
+    { k: 'last_property', label: 'Last Property', edit: true, action: 'character.address' },
+    { k: 'sex', label: 'Gender', edit: true, action: 'character.details', display: (v) => titleCase(v || '') || '—' },
+    { k: 'job_grade', label: 'Grade', edit: true, type: 'number', action: 'character.job', display: () => p.job_grade ?? 0 },
     { k: 'nationality', label: 'Nationality' },
-    { k: 'height', label: 'Height', edit: true },
-    { k: 'phone_number', label: 'Phone', edit: true },
+    { k: 'height', label: 'Height', edit: true, action: 'character.details' },
+    { k: 'phone_number', label: 'Phone', edit: true, action: 'character.details' },
     { k: '__created', label: 'Created', display: () => (sm.first_seen ? dateOnly(sm.first_seen) : '—') },
-  ]
+  ].map((f) => ({ ...f, edit: f.edit && (!f.action || can(f.action)) }))
 
   const ipInfoQ = useQuery({
     queryKey: ['player', id, 'ipinfo', sm.currentIp],

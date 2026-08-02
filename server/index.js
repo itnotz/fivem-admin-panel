@@ -35,11 +35,9 @@ app.use(helmet({
       defaultSrc: ["'self'"],
       scriptSrc: ["'self'"],
       styleSrc: ["'self'", "'unsafe-inline'"],
-      // flagcdn serves the country flags on the player profile's Account &
-      // Connections card. Without it the CSP blocks the request and the flag
-      // renders as a broken image. Emoji flags are not a substitute — Windows
-      // does not render regional-indicator pairs as flags.
-      imgSrc: ["'self'", 'data:', 'blob:', 'https://flagcdn.com'],
+      // Stays 'self' only: country flags are vendored in client/public/flags
+      // rather than fetched from a CDN, so no third-party image host is needed.
+      imgSrc: ["'self'", 'data:', 'blob:'],
       fontSrc: ["'self'", 'data:'],
       connectSrc: ["'self'"],
       objectSrc: ["'none'"],
@@ -103,6 +101,15 @@ app.use('/api/kpis',               require('./routes/kpis'));
 const clientBuild = path.join(__dirname, '../client/dist');
 if (require('fs').existsSync(clientBuild)) {
   app.use(express.static(clientBuild));
+
+  // The SPA fallback below answers anything static didn't match, which would
+  // hand back index.html for a missing asset — a 200 full of HTML where an
+  // image or script was expected. Fail those honestly so the client's own
+  // error handling can run.
+  app.get(/\.(svg|png|jpe?g|gif|webp|ico|css|js|map|woff2?)$/i, (req, res) => {
+    res.status(404).json({ error: 'Not found' });
+  });
+
   app.get('*', (req, res) => {
     res.sendFile(path.join(clientBuild, 'index.html'));
   });

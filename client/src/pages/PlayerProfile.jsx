@@ -477,7 +477,18 @@ function OverviewTab({ p, accounts, netWorth, sm, id, canEdit, onSaved, editMode
                 ? <span className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-3"><Globe className="size-3.5" /> Local network</span>
                 : ipInfoQ.data?.countryCode
                   ? <span className="inline-flex items-center gap-2 text-[12.5px] font-medium text-ink">
-                      <img src={`https://flagcdn.com/24x18/${ipInfoQ.data.countryCode.toLowerCase()}.png`} srcSet={`https://flagcdn.com/48x36/${ipInfoQ.data.countryCode.toLowerCase()}.png 2x`} width="20" height="15" alt={ipInfoQ.data.country || ipInfoQ.data.countryCode} className="rounded-[2px] ring-1 ring-line shrink-0" />
+                      {/* Flags are vendored in public/flags rather than pulled
+                          from a CDN, so the CSP stays img-src 'self' and this
+                          still renders on networks that block CDN domains.
+                          onError hides the image for any code we have no SVG
+                          for, leaving the country name on its own. */}
+                      <img
+                        src={`/flags/${ipInfoQ.data.countryCode.toLowerCase()}.svg`}
+                        width="20" height="15"
+                        alt=""
+                        onError={(e) => { e.currentTarget.style.display = 'none' }}
+                        className="rounded-[2px] ring-1 ring-line shrink-0 object-cover"
+                      />
                       {ipInfoQ.data.country || ipInfoQ.data.countryCode}
                     </span>
                   : <span className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-3"><Globe className="size-3.5" /> {ipInfoQ.isLoading ? 'Locating…' : '—'}</span>}

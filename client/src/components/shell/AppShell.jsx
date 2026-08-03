@@ -10,9 +10,17 @@ export function AppShell() {
 
   return (
     <div className="relative isolate min-h-screen flex flex-col bg-canvas overflow-x-hidden">
-      {/* Page backdrop: an even dot texture across the whole viewport (fading
-          only near the dock) + a restrained brand glow at the very top. */}
+      {/* Page backdrop. Panels are glass, so this is what they refract — without
+          it the blur samples a flat canvas and every card composites to the same
+          dull grey. Three layers, back to front: a vertical luminance ramp so a
+          panel at the bottom of a page reads differently from one at the top, an
+          even dot texture (visible *through* the glass, which is most of the
+          effect), and a restrained brand glow at the very top. */}
       <div aria-hidden className="pointer-events-none fixed inset-0 -z-10">
+        <div
+          className="absolute inset-0"
+          style={{ background: 'linear-gradient(180deg, var(--canvas-2) 0%, var(--canvas) 58%)' }}
+        />
         <div
           className="absolute inset-0"
           style={{

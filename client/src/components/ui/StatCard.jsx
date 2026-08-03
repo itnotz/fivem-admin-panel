@@ -3,7 +3,8 @@ import { cn } from '../../lib/cn.js'
 import { IconTile } from './Card.jsx'
 import { Sparkline } from './charts.jsx'
 
-// Tone → wash colour (a faint corner glow that gives each card identity).
+// Tone → the hue the glass takes. Neutral cards stay untinted; reserve the
+// semantic tones for numbers that genuinely carry that meaning.
 const WASH = {
   accent: 'var(--accent)', success: 'var(--green)',
   danger: 'var(--red)', warning: 'var(--amber)', neutral: null,
@@ -16,20 +17,16 @@ export function StatCard({ icon, value, label, sub, tone = 'neutral', onClick, t
     <Tag
       onClick={onClick}
       data-tour="stat-cards"
+      // `--tint` drives both the wash and the rim colour from .card-tinted.
+      style={wash ? { '--tint': wash } : undefined}
       className={cn(
         'card rounded-2xl p-4 text-left w-full relative overflow-hidden group',
+        wash && 'card-tinted',
         'transition-[transform,box-shadow,border-color] duration-200',
         onClick && 'hover:-translate-y-0.5 hover:shadow-lg cursor-pointer focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--accent-ring)]',
         className
       )}
     >
-      {wash && (
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-0 opacity-60 transition-opacity duration-300 group-hover:opacity-100"
-          style={{ background: `radial-gradient(130px 100px at 100% 0%, color-mix(in srgb, ${wash} 28%, transparent), transparent 72%)` }}
-        />
-      )}
       <div className="relative flex items-start justify-between mb-3">
         {icon && <IconTile icon={icon} tone={tone} size="md" />}
         {trend != null && (

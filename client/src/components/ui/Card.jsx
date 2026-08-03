@@ -3,11 +3,11 @@ import { cn } from '../../lib/cn.js'
 export function Card({ className, children, solid = false, ...props }) {
   return (
     <div
-      className={cn(
-        'rounded-2xl border border-line shadow-sm',
-        solid ? 'bg-surface-solid' : 'card',
-        className
-      )}
+      // The material lives entirely in `.card` — no `border`/`shadow-sm`
+      // utilities here. Tailwind utilities sit in a later layer than
+      // @layer components, so they would silently override the glass shadow
+      // and rim colour.
+      className={cn('rounded-2xl', solid ? 'card card-solid' : 'card', className)}
       {...props}
     >
       {children}

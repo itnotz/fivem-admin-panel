@@ -43,6 +43,21 @@
   --glass-blur:  22px;
   --grid-dot:    rgba(255, 255, 255, 0.07);
 
+  /* ── Glass material ──
+     Panels are translucent, so they only read as glass when there is something
+     behind them to refract. That is the backdrop in AppShell: a dot texture and
+     a vertical luminance ramp. Against a flat canvas this same recipe just
+     composites to a dull grey — which is exactly how the first attempt failed.
+
+     --glass-fill  panel body. Thinner than --surface so the texture shows.
+     --glass-rim   the 1px specular edge, brightest at top-left.
+     --glass-tint  how strongly a toned card takes its hue. */
+  --glass-fill:   rgba(22, 27, 38, 0.58);
+  --glass-rim:    linear-gradient(145deg, rgba(255,255,255,0.24), rgba(255,255,255,0.03) 50%, rgba(255,255,255,0) 70%);
+  --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.26), 0 16px 36px -22px rgba(0, 0, 0, 0.66);
+  --glass-tint:   26%;
+  --glass-tint-rim: 58%;
+
   color-scheme: dark;
 }
 
@@ -76,6 +91,15 @@
   --dock-bg:     rgba(255, 255, 255, 0.55);
   --glass-blur:  22px;
   --grid-dot:    rgba(15, 23, 42, 0.08);
+
+  /* Light glass wants the opposite balance: a fill close to opaque, because a
+     thin white panel over a light canvas loses its edge entirely, and a much
+     softer shadow — the dark-mode values read as dirt on white. */
+  --glass-fill:   rgba(255, 255, 255, 0.72);
+  --glass-rim:    linear-gradient(145deg, rgba(255,255,255,0.90), rgba(255,255,255,0.20) 45%, rgba(0,0,0,0.05) 100%);
+  --glass-shadow: 0 1px 2px rgba(15, 23, 42, 0.07), 0 14px 30px -20px rgba(15, 23, 42, 0.30);
+  --glass-tint:   18%;
+  --glass-tint-rim: 42%;
 
   color-scheme: light;
 }
@@ -193,15 +217,68 @@
     -webkit-backdrop-filter: blur(30px) saturate(180%);
     border: 1px solid var(--line);
   }
-  /* Solid panel (Sentry-style). Deliberately NO backdrop-filter: a translucent
-     glass surface over the near-black canvas caused rectangular GPU clipping
-     artifacts at the rounded corners. A solid surface fixes that and reads
-     cleaner / more "observability dashboard". */
+  /* Glass panel.
+     `isolation: isolate` is load-bearing: without its own stacking context the
+     backdrop filter caused rectangular GPU clipping at the rounded corners.
+     That artifact is what made an earlier attempt look broken. */
   .card {
-    background: var(--surface-solid);
+    position: relative;
+    isolation: isolate;
+    background: var(--glass-fill);
+    /* Prefixed first, standard last. The minifier treats the pair as redundant
+       and keeps whichever comes last, so the standard property has to win or
+       Firefox gets no glass at all. */
+    -webkit-backdrop-filter: blur(24px) saturate(175%);
+    backdrop-filter: blur(24px) saturate(175%);
     border: 1px solid var(--line);
     border-radius: var(--radius-lg);
+    box-shadow: var(--glass-shadow);
+  }
+
+  /* The specular edge: a 1px gradient border drawn with a masked pseudo-element,
+     since border-image cannot follow a border-radius. `inherit` picks up the
+     radius even when a utility class overrides it. */
+  .card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: var(--card-rim, var(--glass-rim));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+
+  /* Opt-out for panels nested inside another card, and for anywhere a blurred
+     backdrop would sample a surface that is itself blurred — stacking two
+     backdrop filters muddies both. */
+  .card-solid {
+    background: var(--surface-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
     box-shadow: var(--shadow-sm);
+  }
+  .card-solid::before { content: none; }
+
+  /* Tinted glass: the material takes its hue from what the panel means. Set
+     --tint on the element; the wash and the rim follow. */
+  .card-tinted {
+    --card-rim: linear-gradient(145deg,
+      color-mix(in srgb, var(--tint) var(--glass-tint-rim), rgba(255,255,255,0.30)),
+      rgba(255,255,255,0.04) 52%);
+  }
+  .card-tinted::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(120% 100% at 12% 0%,
+      color-mix(in srgb, var(--tint) var(--glass-tint), transparent), transparent 62%);
+    pointer-events: none;
+    z-index: -1;
   }
   /* Single-hue accent gradient text for the wordmark */
   .text-gradient {

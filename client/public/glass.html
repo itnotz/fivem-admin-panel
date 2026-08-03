@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ORBIT — Liquid Glass studies</title>
+<link rel="icon" href="/favicon.svg">
+<style>
+/* ============================================================================
+   ORBIT — liquid glass studies
+
+   Four takes on the same panel slice. CSS only: the panel's CSP allows inline
+   styles but blocks inline scripts, so theme switching runs on :has() and
+   radio inputs rather than JavaScript.
+
+   Tokens are copied from client/src/index.css so what renders here is what
+   would render in the app.
+   ========================================================================= */
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; }
+
+.stage {
+  /* ── tokens lifted from index.css ── */
+  --canvas:        #0A0D14;
+  --canvas-2:      #10141E;
+  --surface:       rgba(22, 27, 38, 0.72);
+  --surface-solid: #161B26;
+  --elevated:      rgba(32, 39, 54, 0.82);
+  --ink:           #F2F5FA;
+  --ink-2:         rgba(242, 245, 250, 0.72);
+  --ink-3:         rgba(242, 245, 250, 0.46);
+  --line:          rgba(255, 255, 255, 0.10);
+  --line-strong:   rgba(255, 255, 255, 0.16);
+  --hover:         rgba(255, 255, 255, 0.05);
+  --accent:        #3B82F6;
+  --accent-soft:   rgba(59, 130, 246, 0.16);
+  --success:       #34C759;
+  --warning:       #FF9F0A;
+  --danger:        #FF453A;
+  --radius:        12px;
+  --radius-lg:     16px;
+  --radius-xl:     22px;
+  --glass-blur:    22px;
+
+  /* ── knobs each theme overrides ── */
+  --pane-bg:       var(--surface-solid);
+  --pane-blur:     0px;
+  --pane-sat:      100%;
+  --pane-border:   var(--line);
+  --pane-shadow:   0 1px 2px rgba(0,0,0,0.40);
+  --pane-rim:      transparent;
+  --pane-radius:   var(--radius-lg);
+  --row-hover:     var(--hover);
+
+  min-height: 100vh;
+  background: var(--canvas);
+  color: var(--ink);
+  font: 400 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  position: relative;
+  isolation: isolate;
+}
+
+/* ── light appearance ─────────────────────────────────────────────────── */
+.stage:has(#ap-light:checked) {
+  --canvas:        #E9ECF2;
+  --canvas-2:      #F4F6FA;
+  --surface:       rgba(255, 255, 255, 0.74);
+  --surface-solid: #FFFFFF;
+  --elevated:      rgba(255, 255, 255, 0.92);
+  --ink:           #0B1016;
+  --ink-2:         rgba(11, 16, 22, 0.72);
+  --ink-3:         rgba(11, 16, 22, 0.48);
+  --line:          rgba(0, 0, 0, 0.10);
+  --line-strong:   rgba(0, 0, 0, 0.16);
+  --hover:         rgba(0, 0, 0, 0.04);
+}
+
+/* ══ THE FOUR STUDIES ═════════════════════════════════════════════════════ */
+
+/* A — Ambient. Large, slow colour fields behind the canvas. The glass has
+   something real to refract, so panels in different regions of the page pick
+   up different tints. Closest to what Apple actually ships. */
+.stage:has(#t-a:checked) {
+  --pane-bg:     color-mix(in srgb, var(--surface) 88%, transparent);
+  --pane-blur:   26px;
+  --pane-sat:    170%;
+  --pane-shadow: 0 1px 1px rgba(0,0,0,0.24), 0 18px 40px -22px rgba(0,0,0,0.70);
+  --pane-rim:    linear-gradient(145deg, rgba(255,255,255,0.26), rgba(255,255,255,0.04) 42%, rgba(255,255,255,0) 60%);
+}
+.stage:has(#t-a:checked) .ambient { opacity: 1; }
+
+/* B — Specular edge. Canvas stays near-flat; every bit of glass signal comes
+   from the rim and the inner top highlight. Panels read as cut panes rather
+   than tinted boxes. The conservative option — dense UI stays legible. */
+.stage:has(#t-b:checked) {
+  --pane-bg:     var(--surface);
+  --pane-blur:   18px;
+  --pane-sat:    140%;
+  --pane-border: transparent;
+  --pane-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.13),
+    inset 0 -1px 0 rgba(0,0,0,0.28),
+    0 1px 2px rgba(0,0,0,0.30),
+    0 12px 28px -18px rgba(0,0,0,0.65);
+  --pane-rim:    linear-gradient(140deg, rgba(255,255,255,0.42), rgba(255,255,255,0.10) 35%, rgba(255,255,255,0.02) 55%, rgba(255,255,255,0.14));
+}
+.stage:has(#t-b:checked) .grad { opacity: 1; }
+
+/* C — Clear. Two planes: a lit substrate, and panels transparent enough that
+   you genuinely see it through them. Heaviest blur, most float. Dramatic, and
+   the least forgiving of dense tables. */
+.stage:has(#t-c:checked) {
+  --pane-bg:     color-mix(in srgb, var(--surface) 58%, transparent);
+  --pane-blur:   40px;
+  --pane-sat:    190%;
+  --pane-radius: var(--radius-xl);
+  --pane-border: rgba(255,255,255,0.08);
+  --pane-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.16),
+    0 2px 6px rgba(0,0,0,0.20),
+    0 32px 64px -28px rgba(0,0,0,0.75);
+  --pane-rim:    linear-gradient(160deg, rgba(255,255,255,0.34), rgba(255,255,255,0) 48%);
+  --row-hover:   rgba(255,255,255,0.07);
+}
+.stage:has(#t-c:checked) .ambient { opacity: 0.85; }
+.stage:has(#t-c:checked) .substrate { opacity: 1; }
+
+/* D — Tinted. The material takes its hue from what the panel means: accent for
+   neutral, green for good, amber for slipping. Sings on stat cards; needs
+   restraint everywhere else, so tables stay neutral. */
+.stage:has(#t-d:checked) {
+  --pane-bg:     color-mix(in srgb, var(--surface) 82%, transparent);
+  --pane-blur:   24px;
+  --pane-sat:    175%;
+  --pane-shadow: 0 1px 2px rgba(0,0,0,0.26), 0 16px 36px -22px rgba(0,0,0,0.66);
+  --pane-rim:    linear-gradient(145deg, rgba(255,255,255,0.24), rgba(255,255,255,0.03) 50%);
+}
+.stage:has(#t-d:checked) .grad { opacity: 1; }
+.stage:has(#t-d:checked) .stat[data-tone="accent"]  { --tint: var(--accent); }
+.stage:has(#t-d:checked) .stat[data-tone="success"] { --tint: var(--success); }
+.stage:has(#t-d:checked) .stat[data-tone="warning"] { --tint: var(--warning); }
+.stage:has(#t-d:checked) .stat[data-tone]::after {
+  content: '';
+  position: absolute; inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(120% 100% at 12% 0%, color-mix(in srgb, var(--tint) 26%, transparent), transparent 62%);
+  pointer-events: none;
+  z-index: -1;
+}
+.stage:has(#t-d:checked) .stat[data-tone] {
+  --pane-rim: linear-gradient(145deg,
+    color-mix(in srgb, var(--tint) 58%, rgba(255,255,255,0.30)),
+    rgba(255,255,255,0.04) 52%);
+}
+
+/* ══ BACKDROPS ════════════════════════════════════════════════════════════ */
+
+/* Slow-drifting colour fields. Kept at low opacity — the point is that the
+   glass has something to bend, not that the page looks like a lava lamp. */
+.ambient, .grad, .substrate {
+  position: fixed; inset: 0;
+  z-index: -2;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+}
+.ambient span {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  filter: blur(90px);
+  will-change: transform;
+}
+.ambient span:nth-child(1) {
+  width: 46vw; height: 46vw; left: -6vw; top: -10vw;
+  background: rgba(59,130,246,0.30);
+  animation: drift-a 52s ease-in-out infinite alternate;
+}
+.ambient span:nth-child(2) {
+  width: 38vw; height: 38vw; right: -4vw; top: 14vh;
+  background: rgba(48,176,199,0.24);
+  animation: drift-b 64s ease-in-out infinite alternate;
+}
+.ambient span:nth-child(3) {
+  width: 42vw; height: 42vw; left: 26vw; bottom: -16vw;
+  background: rgba(99,102,241,0.22);
+  animation: drift-c 58s ease-in-out infinite alternate;
+}
+@keyframes drift-a { to { transform: translate3d(8vw, 6vh, 0) scale(1.15); } }
+@keyframes drift-b { to { transform: translate3d(-7vw, 10vh, 0) scale(1.10); } }
+@keyframes drift-c { to { transform: translate3d(5vw, -8vh, 0) scale(1.18); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient span { animation: none; }
+}
+
+/* A restrained vertical wash — enough gradient for an edge to catch, without
+   introducing colour. */
+.grad {
+  background:
+    radial-gradient(90% 60% at 50% -10%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%),
+    linear-gradient(180deg, var(--canvas-2), var(--canvas) 55%);
+}
+
+/* The lit plane theme C floats panels above. */
+.substrate {
+  background:
+    radial-gradient(70% 50% at 20% 12%, rgba(59,130,246,0.16), transparent 62%),
+    radial-gradient(60% 55% at 82% 78%, rgba(48,176,199,0.13), transparent 60%),
+    linear-gradient(160deg, var(--canvas-2), var(--canvas));
+}
+
+/* ══ SHARED PANEL MATERIAL ════════════════════════════════════════════════ */
+
+.pane {
+  position: relative;
+  isolation: isolate;          /* stops rounded corners clipping square on GPU */
+  background: var(--pane-bg);
+  border: 1px solid var(--pane-border);
+  border-radius: var(--pane-radius);
+  box-shadow: var(--pane-shadow);
+  /* Prefixed first, standard last — the minifier keeps whichever comes last,
+     and Firefox only understands the standard one. */
+  -webkit-backdrop-filter: blur(var(--pane-blur)) saturate(var(--pane-sat));
+  backdrop-filter: blur(var(--pane-blur)) saturate(var(--pane-sat));
+  transition: background 0.3s ease, box-shadow 0.3s ease, border-radius 0.3s ease;
+}
+/* The specular rim: a 1px gradient border drawn with a masked pseudo-element,
+   because border-image cannot follow a border-radius. */
+.pane::before {
+  content: '';
+  position: absolute; inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: var(--pane-rim);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* ══ PAGE CHROME ══════════════════════════════════════════════════════════ */
+
+.wrap { max-width: 1080px; margin: 0 auto; padding: 28px 20px 72px; }
+
+.masthead { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+.mark {
+  width: 30px; height: 30px; border-radius: 9px;
+  display: grid; place-items: center;
+  background: var(--accent); color: #fff; font-weight: 700; font-size: 13px;
+  box-shadow: 0 4px 12px -4px var(--accent);
+}
+h1 { margin: 0; font-size: 21px; font-weight: 680; letter-spacing: -0.02em; }
+.lede { color: var(--ink-2); font-size: 14px; margin: 0 0 22px; max-width: 62ch; }
+
+/* Switcher ------------------------------------------------------------- */
+.controls {
+  display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-end;
+  margin-bottom: 26px;
+}
+.group { display: flex; flex-direction: column; gap: 7px; }
+.group > label:first-child {
+  font-size: 11px; font-weight: 600; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--ink-3);
+}
+.segmented {
+  display: flex; gap: 3px; padding: 3px;
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(160%);
+}
+.segmented input { position: absolute; opacity: 0; pointer-events: none; }
+.segmented label {
+  padding: 7px 14px; border-radius: 9px; cursor: pointer;
+  font-size: 13px; font-weight: 550; color: var(--ink-2);
+  transition: background 0.16s ease, color 0.16s ease;
+  white-space: nowrap;
+}
+.segmented label:hover { background: var(--hover); color: var(--ink); }
+.segmented input:checked + label {
+  background: var(--elevated);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.10);
+}
+
+/* Which description shows ---------------------------------------------- */
+.note { display: none; margin: 0 0 24px; }
+.stage:has(#t-a:checked) #n-a,
+.stage:has(#t-b:checked) #n-b,
+.stage:has(#t-c:checked) #n-c,
+.stage:has(#t-d:checked) #n-d { display: block; }
+.note p { margin: 0; color: var(--ink-2); font-size: 13.5px; line-height: 1.6; }
+.note strong { color: var(--ink); font-weight: 600; }
+.note .tradeoff { color: var(--ink-3); font-size: 12.5px; margin-top: 5px; }
+
+/* ══ THE PANEL SLICE ══════════════════════════════════════════════════════ */
+
+.stats {
+  display: grid; gap: 14px; margin-bottom: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+}
+.stat { padding: 15px 16px; }
+.stat .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 11px; }
+.stat .label { font-size: 12px; font-weight: 560; color: var(--ink-3); letter-spacing: 0.01em; }
+.chip {
+  width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--tint, var(--accent)) 16%, transparent);
+  color: var(--tint, var(--accent));
+  border: 1px solid color-mix(in srgb, var(--tint, var(--accent)) 26%, transparent);
+}
+.chip svg { width: 15px; height: 15px; }
+.stat .value {
+  font-size: 27px; font-weight: 680; letter-spacing: -0.025em; line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.stat .delta { font-size: 12px; margin-top: 7px; color: var(--ink-3); }
+.stat .delta b { font-weight: 600; }
+.up   { color: var(--success); }
+.down { color: var(--danger); }
+
+.card { margin-bottom: 14px; overflow: hidden; }
+.card-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.card-head h2 { margin: 0; font-size: 14.5px; font-weight: 640; letter-spacing: -0.01em; }
+.card-head .sub { font-size: 12px; color: var(--ink-3); margin-top: 2px; }
+.btn {
+  padding: 6px 12px; border-radius: 9px; font-size: 12.5px; font-weight: 560;
+  color: var(--ink-2); cursor: pointer;
+  background: color-mix(in srgb, var(--elevated) 80%, transparent);
+  border: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+}
+.btn:hover { background: var(--elevated); color: var(--ink); }
+
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+thead th {
+  text-align: left; padding: 9px 16px;
+  font-size: 11px; font-weight: 600; letter-spacing: 0.055em; text-transform: uppercase;
+  color: var(--ink-3);
+  border-bottom: 1px solid var(--line);
+}
+tbody td { padding: 11px 16px; color: var(--ink-2); }
+/* macOS list separators: inset from the left so they align with the text
+   rather than cutting the full width of the pane. */
+tbody tr + tr td { box-shadow: inset 0 1px 0 var(--line); }
+tbody tr + tr td:first-child { box-shadow: none; }
+tbody tr:hover td { background: var(--row-hover); }
+tbody tr:hover td:first-child { border-top-left-radius: 8px; border-bottom-left-radius: 8px; }
+tbody tr:hover td:last-child { border-top-right-radius: 8px; border-bottom-right-radius: 8px; }
+td.who { color: var(--ink); font-weight: 550; }
+td.num { font-variant-numeric: tabular-nums; text-align: right; color: var(--ink); }
+
+.pill {
+  display: inline-block; padding: 2.5px 9px; border-radius: 99px;
+  font-size: 11.5px; font-weight: 580;
+  border: 1px solid transparent;
+}
+.pill.ok   { background: color-mix(in srgb, var(--success) 15%, transparent); color: var(--success); border-color: color-mix(in srgb, var(--success) 28%, transparent); }
+.pill.warn { background: color-mix(in srgb, var(--warning) 15%, transparent); color: var(--warning); border-color: color-mix(in srgb, var(--warning) 28%, transparent); }
+.pill.mut  { background: var(--hover); color: var(--ink-3); border-color: var(--line); }
+
+.avatar {
+  display: inline-grid; place-items: center;
+  width: 24px; height: 24px; border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--ink); font-size: 10.5px; font-weight: 650;
+  margin-right: 9px; vertical-align: -7px;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+/* Floating dock, since it stays the only navigation ---------------------- */
+.dock {
+  position: sticky; bottom: 18px;
+  margin: 26px auto 0; width: fit-content;
+  display: flex; gap: 3px; padding: 5px;
+  border-radius: 16px;
+}
+.dock a {
+  padding: 9px 11px; border-radius: 11px; color: var(--ink-3);
+  display: grid; place-items: center; text-decoration: none;
+}
+.dock a svg { width: 18px; height: 18px; }
+.dock a:hover { background: var(--hover); color: var(--ink); }
+.dock a.on { background: var(--accent-soft); color: var(--accent); }
+
+.foot { margin-top: 34px; color: var(--ink-3); font-size: 12.5px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="stage">
+
+  <div class="ambient"><span></span><span></span><span></span></div>
+  <div class="grad"></div>
+  <div class="substrate"></div>
+
+  <div class="wrap">
+
+    <div class="masthead">
+      <div class="mark">O</div>
+      <h1>Liquid Glass studies</h1>
+    </div>
+    <p class="lede">
+      Four ways to give the material something to refract. Same panel slice in each —
+      stat cards, a card header, and a table, because that is where the last attempt fell down.
+      Switch appearance too; glass behaves very differently on light.
+    </p>
+
+    <div class="controls">
+      <div class="group">
+        <label>Study</label>
+        <div class="segmented">
+          <input type="radio" name="theme" id="t-a" checked><label for="t-a">A · Ambient</label>
+          <input type="radio" name="theme" id="t-b"><label for="t-b">B · Specular edge</label>
+          <input type="radio" name="theme" id="t-c"><label for="t-c">C · Clear</label>
+          <input type="radio" name="theme" id="t-d"><label for="t-d">D · Tinted</label>
+        </div>
+      </div>
+      <div class="group">
+        <label>Appearance</label>
+        <div class="segmented">
+          <input type="radio" name="ap" id="ap-dark" checked><label for="ap-dark">Dark</label>
+          <input type="radio" name="ap" id="ap-light"><label for="ap-light">Light</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="note" id="n-a">
+      <p><strong>Ambient.</strong> Slow, very low-opacity colour fields drift behind the whole page.
+      Panels in different regions pick up different tints, which is the actual tell of Apple's material —
+      the glass reports what is behind it.</p>
+      <p class="tradeoff">Trade-off: colour on the canvas is a commitment. Push the opacity too far and it reads gamer, not Apple.</p>
+    </div>
+    <div class="note" id="n-b">
+      <p><strong>Specular edge.</strong> The canvas stays near-flat. Every bit of glass signal comes from the
+      1px gradient rim and the inner top highlight, so panels read as cut panes rather than tinted boxes.</p>
+      <p class="tradeoff">Trade-off: the most conservative of the four, and the safest for dense tables. Least dramatic at a glance.</p>
+    </div>
+    <div class="note" id="n-c">
+      <p><strong>Clear.</strong> Two planes. A lit substrate below, panels transparent enough that you genuinely
+      see it through them. Heaviest blur, most float, largest corner radius.</p>
+      <p class="tradeoff">Trade-off: least forgiving of dense data. Long tables start to swim.</p>
+    </div>
+    <div class="note" id="n-d">
+      <p><strong>Tinted.</strong> The material takes its hue from what the panel means — accent for neutral,
+      green for good, amber for slipping. Status is legible before you read a number.</p>
+      <p class="tradeoff">Trade-off: needs discipline. Tables stay neutral here on purpose; tinting everything is noise.</p>
+    </div>
+
+    <!-- ── the slice ──────────────────────────────────────────────────── -->
+
+    <div class="stats">
+      <div class="pane stat" data-tone="accent">
+        <div class="top">
+          <span class="label">Sits this month</span>
+          <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg></span>
+        </div>
+        <div class="value">34</div>
+        <div class="delta"><b class="up">+6</b> on last month</div>
+      </div>
+      <div class="pane stat" data-tone="success">
+        <div class="top">
+          <span class="label">Reports closed</span>
+          <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></span>
+        </div>
+        <div class="value">128</div>
+        <div class="delta"><b class="up">+21</b> on last month</div>
+      </div>
+      <div class="pane stat" data-tone="warning">
+        <div class="top">
+          <span class="label">Avg. close time</span>
+          <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
+        </div>
+        <div class="value">14m</div>
+        <div class="delta"><b class="down">+3m</b> slower than target</div>
+      </div>
+      <div class="pane stat">
+        <div class="top">
+          <span class="label">Active days</span>
+          <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
+        </div>
+        <div class="value">19</div>
+        <div class="delta">of 31 this month</div>
+      </div>
+    </div>
+
+    <div class="pane card">
+      <div class="card-head">
+        <div>
+          <h2>Recent sits</h2>
+          <div class="sub">Your last eight, newest first</div>
+        </div>
+        <span class="btn">View all</span>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Player</th><th>Reason</th><th>Outcome</th><th style="text-align:right">Duration</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="who"><span class="avatar">JM</span>Jacob Mercer</td>
+            <td>RDM in Legion</td>
+            <td><span class="pill ok">Verbal</span></td>
+            <td class="num">12m</td>
+          </tr>
+          <tr>
+            <td class="who"><span class="avatar">EW</span>Elena Whitmore</td>
+            <td>Combat logging</td>
+            <td><span class="pill warn">Warning</span></td>
+            <td class="num">27m</td>
+          </tr>
+          <tr>
+            <td class="who"><span class="avatar">TO</span>Tomas Okafor</td>
+            <td>Vehicle deleted</td>
+            <td><span class="pill ok">Resolved</span></td>
+            <td class="num">8m</td>
+          </tr>
+          <tr>
+            <td class="who"><span class="avatar">RD</span>Riya Deshpande</td>
+            <td>Reported for VDM</td>
+            <td><span class="pill mut">No action</span></td>
+            <td class="num">15m</td>
+          </tr>
+          <tr>
+            <td class="who"><span class="avatar">SK</span>Sam Kowalski</td>
+            <td>Lost property</td>
+            <td><span class="pill ok">Restored</span></td>
+            <td class="num">21m</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="dock pane">
+      <a href="#" class="on" title="Dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg></a>
+      <a href="#" title="Characters"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></a>
+      <a href="#" title="Vehicles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14M5 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm14 0a2 2 0 1 0 4 0 2 2 0 0 0-4 0z"/><path d="M3 17V9l2-4h11l3 4h2v8"/></svg></a>
+      <a href="#" title="Flagged"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg></a>
+      <a href="#" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6h.09A1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09A1.65 1.65 0 0 0 15 4.6a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>
+    </div>
+
+    <p class="foot">Scroll the page — under A and C the panels change tint as they pass over the fields behind them.</p>
+
+  </div>
+</div>
+</body>
+</html>

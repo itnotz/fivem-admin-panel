@@ -1,5 +1,6 @@
 import { ArrowUpRight, ArrowDownRight } from 'lucide-react'
 import { cn } from '../../lib/cn.js'
+import { IconTile } from './Card.jsx'
 import { Sparkline } from './charts.jsx'
 
 /**
@@ -35,7 +36,9 @@ export function StatCard({ icon: Icon, value, label, sub, tone = 'neutral', onCl
     >
       <div className="flex items-start justify-between gap-2">
         <span className="text-[12.5px] font-medium text-ink-2 leading-snug">{label}</span>
-        {Icon && <Icon className={cn('size-[17px] shrink-0 mt-0.5', TONE[tone] || 'text-ink-3', tone === 'neutral' && 'text-ink-3')} strokeWidth={2} />}
+        {/* Soft tinted chip rather than a bare grey glyph — the colour the
+            original cards had, kept small so the number still leads. */}
+        {Icon && <IconTile icon={Icon} tone={tone === 'neutral' ? 'accent' : tone} size="sm" />}
       </div>
 
       <div className="flex items-baseline gap-2 mt-2.5">

@@ -89,6 +89,21 @@ export default function Dashboard() {
   const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
   const kpisMet = (kpis.entries || []).filter((k) => k.met === true).length
   const trend = (rs.byDay || []).map((d) => Number(d.count))
+  const mtd = me.thisMonth || {}
+
+  /**
+   * Pace is measured against last month's agreed sit target, which is the only
+   * number management has actually signed off. With no target there is nothing
+   * to be on or off pace against, so the gauge and badge are simply omitted.
+   */
+  const sitTarget = (kpis.entries || [])
+    .find((k) => /sit/i.test(k.metric) && k.target != null)?.target ?? null
+  const onPaceForSits = sitTarget != null && mtd.projectedSits >= sitTarget
+  const paceBadge = sitTarget == null
+    ? { tone: 'neutral', label: 'No target set' }
+    : onPaceForSits
+      ? { tone: 'success', label: 'On pace' }
+      : { tone: 'warning', label: 'Behind pace' }
 
   const sitColumns = [
     {
@@ -164,6 +179,58 @@ export default function Dashboard() {
           sub={me.lastActive ? `Last active ${relativeTime(me.lastActive)}` : 'No activity yet'}
         />
       </div>
+
+      {/* This month — progress, not a list */}
+      <Card className="overflow-hidden p-0 mb-4">
+        <CardHeader
+          icon={CalendarDays} title="This Month"
+          subtitle={`Day ${mtd.dayOfMonth} of ${mtd.daysInMonth} · tracking against last month's targets`}
+          aside={
+            <Badge tone={paceBadge.tone}>{paceBadge.label}</Badge>
+          }
+        />
+        <CardBody className="grid lg:grid-cols-[1fr_auto] gap-6 items-center">
+          <div>
+            <div className="flex items-baseline gap-6 flex-wrap mb-3">
+              <div>
+                <div className="text-[24px] font-bold tnum text-ink leading-none">{num(mtd.sits)}</div>
+                <div className="text-[11.5px] text-ink-3 mt-1">
+                  sits · on pace for <span className="text-ink-2 tnum">{num(mtd.projectedSits)}</span>
+                </div>
+              </div>
+              <div>
+                <div className="text-[24px] font-bold tnum text-ink leading-none">{num(mtd.reportsClosed)}</div>
+                <div className="text-[11.5px] text-ink-3 mt-1">
+                  reports · on pace for <span className="text-ink-2 tnum">{num(mtd.projectedReports)}</span>
+                </div>
+              </div>
+            </div>
+            {/* Running total across the month — a flat stretch is a quiet spell,
+                not missing data, because every day is plotted. */}
+            {mtd.cumulative?.length > 1 ? (
+              <>
+                <Sparkline data={mtd.cumulative} height={64} />
+                <div className="flex justify-between text-[10.5px] text-ink-3 mt-1">
+                  <span>1st</span>
+                  <span>day {mtd.dayOfMonth}</span>
+                </div>
+              </>
+            ) : (
+              <p className="text-[12.5px] text-ink-3">Not enough of the month has passed to chart yet.</p>
+            )}
+          </div>
+
+          {sitTarget != null && (
+            <Gauge
+              percent={sitTarget ? (mtd.projectedSits / sitTarget) * 100 : 0}
+              label={num(mtd.projectedSits)}
+              color={onPaceForSits ? 'var(--green)' : 'var(--amber)'}
+              sub={`projected of ${sitTarget}`}
+              size={104}
+            />
+          )}
+        </CardBody>
+      </Card>
 
       {/* Your record */}
       <div className="grid lg:grid-cols-2 gap-4 mb-4">

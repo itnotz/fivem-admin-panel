@@ -142,6 +142,64 @@ async function meBlock(username, days) {
     ORDER BY started_at DESC LIMIT 8
   `, [username]);
 
+  // ── Month to date ────────────────────────────────────────────────────
+  //
+  // Progress through the current month, so someone can see whether they are
+  // tracking against last month's targets while there is still time to act on
+  // it — rather than finding out at month end.
+  const now = new Date();
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const dayOfMonth = now.getDate();
+
+  // safe() returns the rows array, so read row zero rather than destructuring
+  // it — destructuring hands back the row itself and every lookup then misses.
+  const mSitRows = await safe(`
+    SELECT COUNT(*) AS n FROM staff_sits
+    WHERE staff_username = ?
+      AND YEAR(started_at) = YEAR(CURDATE()) AND MONTH(started_at) = MONTH(CURDATE())
+  `, [username]);
+  const monthSits = num(mSitRows[0]?.n);
+
+  let monthReports = 0;
+  if (await hasColumns('apollo_reports', ['closed_by_name', 'closed_at'])) {
+    const rows = await safe(`
+      SELECT COUNT(*) AS n FROM apollo_reports
+      WHERE closed_by_name = ? AND closed_at IS NOT NULL
+        AND YEAR(closed_at) = YEAR(CURDATE()) AND MONTH(closed_at) = MONTH(CURDATE())
+    `, [username]);
+    monthReports = num(rows[0]?.n);
+  }
+
+  // Per-day counts, zero-filled so the chart has a point for every day so far
+  // and a flat stretch reads as inactivity rather than missing data.
+  const sitDays = await safe(`
+    SELECT DAY(started_at) AS d, COUNT(*) AS n FROM staff_sits
+    WHERE staff_username = ?
+      AND YEAR(started_at) = YEAR(CURDATE()) AND MONTH(started_at) = MONTH(CURDATE())
+    GROUP BY DAY(started_at)
+  `, [username]);
+
+  const byDay = Array.from({ length: dayOfMonth }, (_, i) => ({
+    day: i + 1,
+    sits: num(sitDays.find((r) => num(r.d) === i + 1)?.n),
+  }));
+
+  // Running total, which is what shows whether the line is keeping up.
+  let running = 0;
+  const cumulative = byDay.map((d) => { running += d.sits; return running; });
+
+  out.thisMonth = {
+    sits: monthSits,
+    reportsClosed: monthReports,
+    dayOfMonth,
+    daysInMonth,
+    byDay,
+    cumulative,
+    // Simple linear extrapolation: at this rate, where does the month land?
+    projectedSits: dayOfMonth > 0 ? Math.round((monthSits / dayOfMonth) * daysInMonth) : 0,
+    projectedReports: dayOfMonth > 0 ? Math.round((monthReports / dayOfMonth) * daysInMonth) : 0,
+  };
+
   // ── Last month's KPIs, as entered by management ──
   const d = new Date();
   const prev = new Date(d.getFullYear(), d.getMonth() - 1, 1);

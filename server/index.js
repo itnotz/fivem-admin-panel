@@ -106,7 +106,10 @@ if (require('fs').existsSync(clientBuild)) {
   // hand back index.html for a missing asset — a 200 full of HTML where an
   // image or script was expected. Fail those honestly so the client's own
   // error handling can run.
-  app.get(/\.(svg|png|jpe?g|gif|webp|ico|css|js|map|woff2?)$/i, (req, res) => {
+  // `.html` is included: express.static already serves index.html for "/", and
+  // no SPA route ends in .html, so a request for one is asking for a file that
+  // genuinely is not there.
+  app.get(/\.(html|svg|png|jpe?g|gif|webp|ico|css|js|map|woff2?)$/i, (req, res) => {
     res.status(404).json({ error: 'Not found' });
   });
 

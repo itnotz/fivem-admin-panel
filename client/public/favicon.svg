@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <title>ORBIT</title>
+  <!--
+    Static on purpose: animated favicons are inconsistently supported and are a
+    distraction in a tab strip. The dark tile is drawn in rather than left
+    transparent so the mark keeps contrast whatever colour the browser puts
+    behind it.
+  -->
+  <rect width="48" height="48" rx="11" fill="#0F131C"/>
+  <circle cx="24" cy="24" r="16" fill="none" stroke="#E4E4E7" stroke-width="2.6" opacity="0.32"/>
+  <circle cx="24" cy="24" r="9.5" fill="none" stroke="#E4E4E7" stroke-width="2.6" opacity="0.62"/>
+  <circle cx="24" cy="24" r="4" fill="#E4E4E7"/>
+</svg>

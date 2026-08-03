@@ -22,10 +22,7 @@ const router = express.Router();
  *   me          always        personal record — sits, closed reports, KPIs
  *   reportStats reports       report volume and close-time statistics
  *   team        staff-report  how the team is performing
- *
- * A database-integrity block used to sit here too. It was removed with the
- * dashboard redesign: it ran three count queries on every load to show numbers
- * nobody acted on, and Content Audit already covers that ground properly.
+ *   health      sql-browser   database integrity
  *
  * A block the role cannot access is never computed and never sent — the
  * filtering is server-side, so the client cannot reveal it by inspecting the
@@ -141,64 +138,6 @@ async function meBlock(username, days) {
     FROM staff_sits WHERE staff_username = ?
     ORDER BY started_at DESC LIMIT 8
   `, [username]);
-
-  // ── Month to date ────────────────────────────────────────────────────
-  //
-  // Progress through the current month, so someone can see whether they are
-  // tracking against last month's targets while there is still time to act on
-  // it — rather than finding out at month end.
-  const now = new Date();
-  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  const dayOfMonth = now.getDate();
-
-  // safe() returns the rows array, so read row zero rather than destructuring
-  // it — destructuring hands back the row itself and every lookup then misses.
-  const mSitRows = await safe(`
-    SELECT COUNT(*) AS n FROM staff_sits
-    WHERE staff_username = ?
-      AND YEAR(started_at) = YEAR(CURDATE()) AND MONTH(started_at) = MONTH(CURDATE())
-  `, [username]);
-  const monthSits = num(mSitRows[0]?.n);
-
-  let monthReports = 0;
-  if (await hasColumns('apollo_reports', ['closed_by_name', 'closed_at'])) {
-    const rows = await safe(`
-      SELECT COUNT(*) AS n FROM apollo_reports
-      WHERE closed_by_name = ? AND closed_at IS NOT NULL
-        AND YEAR(closed_at) = YEAR(CURDATE()) AND MONTH(closed_at) = MONTH(CURDATE())
-    `, [username]);
-    monthReports = num(rows[0]?.n);
-  }
-
-  // Per-day counts, zero-filled so the chart has a point for every day so far
-  // and a flat stretch reads as inactivity rather than missing data.
-  const sitDays = await safe(`
-    SELECT DAY(started_at) AS d, COUNT(*) AS n FROM staff_sits
-    WHERE staff_username = ?
-      AND YEAR(started_at) = YEAR(CURDATE()) AND MONTH(started_at) = MONTH(CURDATE())
-    GROUP BY DAY(started_at)
-  `, [username]);
-
-  const byDay = Array.from({ length: dayOfMonth }, (_, i) => ({
-    day: i + 1,
-    sits: num(sitDays.find((r) => num(r.d) === i + 1)?.n),
-  }));
-
-  // Running total, which is what shows whether the line is keeping up.
-  let running = 0;
-  const cumulative = byDay.map((d) => { running += d.sits; return running; });
-
-  out.thisMonth = {
-    sits: monthSits,
-    reportsClosed: monthReports,
-    dayOfMonth,
-    daysInMonth,
-    byDay,
-    cumulative,
-    // Simple linear extrapolation: at this rate, where does the month land?
-    projectedSits: dayOfMonth > 0 ? Math.round((monthSits / dayOfMonth) * daysInMonth) : 0,
-    projectedReports: dayOfMonth > 0 ? Math.round((monthReports / dayOfMonth) * daysInMonth) : 0,
-  };
 
   // ── Last month's KPIs, as entered by management ──
   const d = new Date();
@@ -348,6 +287,31 @@ async function teamBlock(days) {
   return out;
 }
 
+/** Database integrity — a technical concern, not a moderation one. */
+async function healthBlock() {
+  const checks = [];
+
+  const push = async (key, label, sql, route, warnAt, issueAt) => {
+    const rows = await safe(sql, [], null);
+    if (rows === null) return;
+    const count = num(rows[0]?.cnt);
+    const status = count >= issueAt ? 'issue' : count >= warnAt ? 'warn' : 'ok';
+    checks.push({ key, label, count, status, route });
+  };
+
+  await push('duplicate_plates', 'Duplicate Plates',
+    'SELECT COUNT(*) AS cnt FROM (SELECT plate FROM owned_vehicles GROUP BY plate HAVING COUNT(*) > 1) t',
+    '/vehicles', 1, 5);
+  await push('orphaned_vehicles', 'Orphaned Vehicles',
+    'SELECT COUNT(*) AS cnt FROM owned_vehicles ov WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.identifier = ov.owner)',
+    '/vehicles', 1, 20);
+  await push('missing_names', 'Missing Character Names',
+    "SELECT COUNT(*) AS cnt FROM users WHERE firstname IS NULL OR firstname = '' OR lastname IS NULL OR lastname = ''",
+    '/players', 1, 10);
+
+  return { checks };
+}
+
 /* ── Endpoint ────────────────────────────────────────────────────────── */
 
 // GET /api/dashboard/staff?days=30
@@ -359,6 +323,9 @@ router.get('/staff', authMiddleware, async (req, res) => {
   try {
     const canReports  = hasPage(role, 'reports');
     const canTeam     = hasPage(role, 'staff-report');
+    // Database integrity is a technical concern — gate it on the SQL browser
+    // rather than content-audit, so moderation roles aren't shown schema noise.
+    const canHealth   = hasPage(role, 'sql-browser');
 
     const payload = {
       days,
@@ -378,6 +345,10 @@ router.get('/staff', authMiddleware, async (req, res) => {
     if (canTeam) {
       payload.team = await teamBlock(days);
       payload.blocks.push('team');
+    }
+    if (canHealth) {
+      payload.health = await healthBlock();
+      payload.blocks.push('health');
     }
 
     res.json(payload);

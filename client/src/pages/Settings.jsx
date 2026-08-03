@@ -4,7 +4,7 @@ import { Sun, Moon, Monitor, Check, Palette, User, Info, Lock, ShieldCheck } fro
 import api, { errMsg } from '../lib/api.js'
 import { useAuth } from '../providers/AuthProvider.jsx'
 import { usePermissions } from '../hooks/usePermissions.js'
-import { useTheme, ACCENT_OPTIONS, SURFACE_OPTIONS } from '../providers/ThemeProvider.jsx'
+import { useTheme, ACCENT_OPTIONS } from '../providers/ThemeProvider.jsx'
 import { useToast } from '../providers/ToastProvider.jsx'
 import { titleCase, dateTime, initials } from '../lib/format.js'
 import { PageHeader, Card, CardHeader, CardBody, Tabs, Field, Input, Button, Badge, Avatar } from '../components/ui/index.js'
@@ -32,7 +32,7 @@ export default function Settings() {
 }
 
 function Appearance() {
-  const { theme, accent, surface, setTheme, setAccent, setSurface } = useTheme()
+  const { theme, accent, setTheme, setAccent } = useTheme()
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 max-w-4xl">
       <Card className="p-0">
@@ -54,43 +54,6 @@ function Appearance() {
             {ACCENT_OPTIONS.map((a) => (
               <button key={a.key} onClick={() => setAccent(a.key)} aria-label={a.label} className={cn('grid place-items-center size-10 rounded-full transition-transform hover:scale-110', accent === a.key && 'ring-2 ring-offset-2 ring-offset-[var(--canvas)]')} style={{ background: a.color, '--tw-ring-color': a.color }}>
                 {accent === a.key && <Check className="size-5 text-white" strokeWidth={3} />}
-              </button>
-            ))}
-          </div>
-        </CardBody>
-      </Card>
-
-      <Card className="p-0">
-        <CardHeader
-          title="Surface Tone"
-          subtitle="The greys everything sits on. Dark mode only — the light palette is already neutral."
-        />
-        <CardBody>
-          <div className="grid sm:grid-cols-3 gap-3">
-            {SURFACE_OPTIONS.map((s) => (
-              <button
-                key={s.key}
-                onClick={() => setSurface(s.key)}
-                className={cn(
-                  'rounded-xl border p-3 text-left transition-colors',
-                  surface === s.key ? 'border-accent/40 bg-accent-soft' : 'border-line hover:bg-hover'
-                )}
-              >
-                {/* Miniature of the tone: page colour behind, panel colour on top. */}
-                <span
-                  className="block h-12 rounded-lg border border-line mb-2.5 relative overflow-hidden"
-                  style={{ background: s.key === 'navy' ? '#0A0D14' : s.key === 'slate' ? '#0F1113' : '#08090B' }}
-                >
-                  <span
-                    className="absolute left-2 right-2 bottom-2 top-3 rounded-md border"
-                    style={{ background: s.swatch, borderColor: 'rgba(255,255,255,.10)' }}
-                  />
-                </span>
-                <span className="flex items-center gap-1.5 text-[13px] font-medium text-ink">
-                  {s.label}
-                  {surface === s.key && <Check className="size-3.5 text-accent" strokeWidth={3} />}
-                </span>
-                <span className="block text-[11.5px] text-ink-3 mt-0.5 leading-snug">{s.desc}</span>
               </button>
             ))}
           </div>

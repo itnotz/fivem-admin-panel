@@ -32,31 +32,6 @@
           el.style.setProperty('--accent-hover', a.hover)
           el.style.setProperty('--accent-ring', a.ring)
           el.style.setProperty('--accent-ink', a.ink)
-
-          // Surface tone. Dark mode only — mirrors SURFACE_DEFS in
-          // providers/ThemeProvider.jsx. Applied here so the page never paints
-          // in one tone and then swaps to another once the bundle loads.
-          var SURFACES = {
-            navy:   { canvas:'#0A0D14', canvas2:'#10141E', solid:'#161B26',
-                      surface:'rgba(22, 27, 38, 0.72)', elevated:'rgba(32, 39, 54, 0.82)',
-                      line:'rgba(255,255,255,0.10)', lineStrong:'rgba(255,255,255,0.16)' },
-            slate:  { canvas:'#0F1113', canvas2:'#15171A', solid:'#191B1F',
-                      surface:'rgba(25, 27, 31, 0.72)', elevated:'rgba(33, 36, 41, 0.82)',
-                      line:'rgba(255,255,255,0.09)', lineStrong:'rgba(255,255,255,0.16)' },
-            carbon: { canvas:'#08090B', canvas2:'#0E0F12', solid:'#16181C',
-                      surface:'rgba(22, 24, 28, 0.70)', elevated:'rgba(30, 33, 38, 0.82)',
-                      line:'rgba(255,255,255,0.11)', lineStrong:'rgba(255,255,255,0.20)' }
-          }
-          if (resolved === 'dark') {
-            var sf = SURFACES[s.surfaceTone] || SURFACES.navy
-            el.style.setProperty('--canvas', sf.canvas)
-            el.style.setProperty('--canvas-2', sf.canvas2)
-            el.style.setProperty('--surface', sf.surface)
-            el.style.setProperty('--surface-solid', sf.solid)
-            el.style.setProperty('--elevated', sf.elevated)
-            el.style.setProperty('--line', sf.line)
-            el.style.setProperty('--line-strong', sf.lineStrong)
-          }
         } catch (e) {
           document.documentElement.setAttribute('data-theme', 'dark')
         }

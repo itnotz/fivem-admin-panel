@@ -22,7 +22,10 @@ const router = express.Router();
  *   me          always        personal record — sits, closed reports, KPIs
  *   reportStats reports       report volume and close-time statistics
  *   team        staff-report  how the team is performing
- *   health      sql-browser   database integrity
+ *
+ * A database-integrity block used to sit here too. It was removed with the
+ * dashboard redesign: it ran three count queries on every load to show numbers
+ * nobody acted on, and Content Audit already covers that ground properly.
  *
  * A block the role cannot access is never computed and never sent — the
  * filtering is server-side, so the client cannot reveal it by inspecting the
@@ -287,31 +290,6 @@ async function teamBlock(days) {
   return out;
 }
 
-/** Database integrity — a technical concern, not a moderation one. */
-async function healthBlock() {
-  const checks = [];
-
-  const push = async (key, label, sql, route, warnAt, issueAt) => {
-    const rows = await safe(sql, [], null);
-    if (rows === null) return;
-    const count = num(rows[0]?.cnt);
-    const status = count >= issueAt ? 'issue' : count >= warnAt ? 'warn' : 'ok';
-    checks.push({ key, label, count, status, route });
-  };
-
-  await push('duplicate_plates', 'Duplicate Plates',
-    'SELECT COUNT(*) AS cnt FROM (SELECT plate FROM owned_vehicles GROUP BY plate HAVING COUNT(*) > 1) t',
-    '/vehicles', 1, 5);
-  await push('orphaned_vehicles', 'Orphaned Vehicles',
-    'SELECT COUNT(*) AS cnt FROM owned_vehicles ov WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.identifier = ov.owner)',
-    '/vehicles', 1, 20);
-  await push('missing_names', 'Missing Character Names',
-    "SELECT COUNT(*) AS cnt FROM users WHERE firstname IS NULL OR firstname = '' OR lastname IS NULL OR lastname = ''",
-    '/players', 1, 10);
-
-  return { checks };
-}
-
 /* ── Endpoint ────────────────────────────────────────────────────────── */
 
 // GET /api/dashboard/staff?days=30
@@ -323,9 +301,6 @@ router.get('/staff', authMiddleware, async (req, res) => {
   try {
     const canReports  = hasPage(role, 'reports');
     const canTeam     = hasPage(role, 'staff-report');
-    // Database integrity is a technical concern — gate it on the SQL browser
-    // rather than content-audit, so moderation roles aren't shown schema noise.
-    const canHealth   = hasPage(role, 'sql-browser');
 
     const payload = {
       days,
@@ -345,10 +320,6 @@ router.get('/staff', authMiddleware, async (req, res) => {
     if (canTeam) {
       payload.team = await teamBlock(days);
       payload.blocks.push('team');
-    }
-    if (canHealth) {
-      payload.health = await healthBlock();
-      payload.blocks.push('health');
     }
 
     res.json(payload);

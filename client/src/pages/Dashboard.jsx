@@ -9,7 +9,7 @@ import { useAuth } from '../providers/AuthProvider.jsx'
 import {
   PageHeader, StatCard, Card, CardHeader, CardBody, DataTable, Badge, Avatar, Loading,
 } from '../components/ui/index.js'
-import { Sparkline } from '../components/ui/charts.jsx'
+import { Sparkline, Gauge } from '../components/ui/charts.jsx'
 import { num, relativeTime, duration, titleCase } from '../lib/format.js'
 import { cn } from '../lib/cn.js'
 
@@ -203,32 +203,24 @@ export default function Dashboard() {
             : null}
         />
         {kpis.entries?.length ? (
-          <div className="divide-y divide-line/60">
+          <CardBody className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-6">
             {kpis.entries.map((k) => (
-              <div key={k.metric} className="px-5 py-3">
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="text-[12.5px] text-ink-2">{k.metric}</span>
-                  <span className="text-[15px] font-bold tnum text-ink">
-                    {k.actual ?? '—'}
-                    {k.target != null && (
-                      <span className="text-[12.5px] text-ink-3 font-medium"> / {k.target}</span>
-                    )}
-                  </span>
-                </div>
-                {k.percent != null && (
-                  <div className="mt-2 h-1.5 rounded-full bg-hover overflow-hidden">
-                    <div
-                      className="h-full rounded-full transition-[width] duration-500"
-                      style={{
-                        width: `${Math.min(100, k.percent)}%`,
-                        background: k.met ? 'var(--green)' : 'var(--amber)',
-                      }}
-                    />
-                  </div>
+              <div key={k.metric} className="flex flex-col items-center">
+                <Gauge
+                  percent={k.percent ?? 0}
+                  label={k.actual ?? '—'}
+                  color={k.met === false ? 'var(--amber)' : 'var(--green)'}
+                  sub={k.target != null ? `of ${k.target} target` : 'no target set'}
+                />
+                <div className="text-[12.5px] text-ink-2 mt-2 text-center leading-snug">{k.metric}</div>
+                {k.met != null && (
+                  <Badge tone={k.met ? 'success' : 'danger'} className="mt-1.5">
+                    {k.met ? 'Met' : 'Missed'}
+                  </Badge>
                 )}
               </div>
             ))}
-          </div>
+          </CardBody>
         ) : (
           <CardBody>
             <p className="text-[13px] text-ink-3">

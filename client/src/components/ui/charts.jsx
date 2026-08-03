@@ -56,6 +56,49 @@ export function MiniBars({ data = [], labels = [], color = 'var(--accent)', heig
   )
 }
 
+/**
+ * Radial gauge — progress toward a target, as an arc rather than a bar.
+ *
+ * A full-width progress bar reads as a stray underline once a card gets wide,
+ * which is what these replaced. An arc holds its shape at any card width and
+ * carries the figure in the middle, so the metric is legible on its own.
+ *
+ * `percent` may exceed 100 when a target is beaten; the arc caps at full while
+ * the caption keeps the real number.
+ */
+export function Gauge({ percent = 0, size = 92, thickness = 9, color = 'var(--accent)', label, sub }) {
+  const r = (size - thickness) / 2
+  const c = size / 2
+  const circ = 2 * Math.PI * r
+  // Three-quarter sweep, leaving a gap at the bottom so it reads as a gauge
+  // rather than a loading spinner.
+  const sweep = 0.75
+  const track = circ * sweep
+  const filled = track * Math.max(0, Math.min(1, percent / 100))
+
+  return (
+    <div className="flex flex-col items-center">
+      <div className="relative" style={{ width: size, height: size }}>
+        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-[225deg]">
+          <circle
+            cx={c} cy={c} r={r} fill="none" stroke="var(--line-strong)" strokeWidth={thickness}
+            strokeDasharray={`${track} ${circ - track}`} strokeLinecap="round"
+          />
+          <circle
+            cx={c} cy={c} r={r} fill="none" stroke={color} strokeWidth={thickness}
+            strokeDasharray={`${filled} ${circ - filled}`} strokeLinecap="round"
+            style={{ transition: 'stroke-dasharray .6s cubic-bezier(.22,1,.36,1)' }}
+          />
+        </svg>
+        <div className="absolute inset-0 grid place-items-center text-center leading-none">
+          {label && <div className="text-[17px] font-bold tnum text-ink">{label}</div>}
+        </div>
+      </div>
+      {sub && <div className="text-[11px] text-ink-3 mt-1.5 text-center">{sub}</div>}
+    </div>
+  )
+}
+
 /** Donut chart with rounded, separated arcs. segments: {value, color, label}[]. */
 export function Donut({ segments = [], size = 132, thickness = 17, centerLabel, centerSub }) {
   const total = segments.reduce((a, s) => a + s.value, 0) || 1

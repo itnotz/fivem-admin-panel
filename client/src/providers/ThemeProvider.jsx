@@ -43,10 +43,10 @@ export const SURFACE_DEFS = {
   },
   slate: {
     label: 'Slate',
-    desc: 'Neutral grey, flatter panels. Closest to txAdmin.',
+    desc: 'Neutral grey. No blue cast.',
     dark: {
       canvas: '#0F1113', canvas2: '#15171A', surfaceSolid: '#191B1F',
-      surface: '#191B1F', elevated: '#212429',
+      surface: 'rgba(25, 27, 31, 0.72)', elevated: 'rgba(33, 36, 41, 0.82)',
       line: 'rgba(255,255,255,0.09)', lineStrong: 'rgba(255,255,255,0.16)',
     },
   },
@@ -55,7 +55,7 @@ export const SURFACE_DEFS = {
     desc: 'Near-black with brighter panels. Highest contrast.',
     dark: {
       canvas: '#08090B', canvas2: '#0E0F12', surfaceSolid: '#16181C',
-      surface: '#16181C', elevated: '#1E2126',
+      surface: 'rgba(22, 24, 28, 0.70)', elevated: 'rgba(30, 33, 38, 0.82)',
       line: 'rgba(255,255,255,0.11)', lineStrong: 'rgba(255,255,255,0.20)',
     },
   },

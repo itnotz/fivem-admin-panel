@@ -35,9 +35,11 @@
   --purple:        #BF5AF2;  --purple-soft: rgba(191, 90, 242, 0.16);
   --pink:          #FF375F;  --pink-soft:   rgba(255, 55, 95, 0.16);
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.40);
-  --shadow:    0 8px 30px rgba(0, 0, 0, 0.45);
-  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.55);
+  /* Softer and wider than before, with negative spread so panels sit on the
+     page rather than hovering over it. */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow:    0 10px 30px -12px rgba(0, 0, 0, 0.55);
+  --shadow-lg: 0 28px 64px -24px rgba(0, 0, 0, 0.68);
 
   --dock-bg:     rgba(30, 30, 36, 0.55);
   --glass-blur:  22px;
@@ -193,15 +195,47 @@
     -webkit-backdrop-filter: blur(30px) saturate(180%);
     border: 1px solid var(--line);
   }
-  /* Solid panel (Sentry-style). Deliberately NO backdrop-filter: a translucent
-     glass surface over the near-black canvas caused rectangular GPU clipping
-     artifacts at the rounded corners. A solid surface fixes that and reads
-     cleaner / more "observability dashboard". */
+  /* Frosted panel.
+
+     An earlier attempt at this was reverted because a translucent surface over
+     the near-black canvas produced rectangular clipping at the rounded corners.
+     That artifact comes from the blurred layer being composited without its own
+     stacking context, so it is clipped to the element's bounding box rather
+     than its border radius. `isolation: isolate` gives it one, which is what
+     makes the radius hold.
+
+     The inset top highlight is the detail that makes a surface read as glass
+     rather than as flat translucency — it mimics light catching a bevelled
+     edge. Saturation is lifted so colour behind the panel shows through with
+     some life, which is the other half of the effect. */
   .card {
-    background: var(--surface-solid);
+    position: relative;
+    isolation: isolate;
+    background: var(--surface);
+    /* Prefixed first, standard last. The minifier treats the pair as redundant
+       and keeps whichever comes last, so the standard property has to win or
+       Firefox gets no glass at all. */
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(165%);
+    backdrop-filter: blur(var(--glass-blur)) saturate(165%);
     border: 1px solid var(--line);
     border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-sm);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.07),
+      0 1px 2px rgba(0, 0, 0, 0.28),
+      0 14px 34px -18px rgba(0, 0, 0, 0.60);
+  }
+  /* Opt-out for anywhere a panel sits directly on another blurred surface —
+     stacking two backdrop filters muddies both. */
+  .card-solid {
+    background: var(--surface-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  /* macOS-style list separator: inset from the left so it aligns with the text
+     rather than cutting the full width of the panel. */
+  .row-sep > * + * {
+    border-top: 1px solid var(--line);
   }
   /* Single-hue accent gradient text for the wordmark */
   .text-gradient {

@@ -1,12 +1,17 @@
 import { forwardRef } from 'react'
 import { cn } from '../../lib/cn.js'
 
+/**
+ * Filled and bordered variants get a raised control surface — a light hairline
+ * along the top edge and a tight contact shadow. Ghost stays flat on purpose:
+ * it is meant to recede until hovered.
+ */
 const VARIANTS = {
-  primary: 'bg-accent text-accent-ink border-transparent hover:bg-accent-hover shadow-sm',
-  secondary: 'bg-elevated text-ink border-line hover:bg-hover hover:border-line-strong',
+  primary: 'bg-accent text-accent-ink border-transparent hover:bg-accent-hover ctl-accent',
+  secondary: 'bg-elevated text-ink border-line hover:bg-hover hover:border-line-strong ctl-raised',
   ghost: 'bg-transparent text-ink-2 border-transparent hover:bg-hover hover:text-ink',
   outline: 'bg-transparent text-ink border-line hover:bg-hover hover:border-line-strong',
-  danger: 'bg-danger-soft text-danger border-transparent hover:bg-danger hover:text-white',
+  danger: 'bg-danger-soft text-danger border-transparent hover:bg-danger hover:text-white ctl-raised',
 }
 const SIZES = {
   sm: 'h-8 px-3 text-[12.5px] rounded-[9px] gap-1.5',

@@ -150,9 +150,24 @@
   --color-pink:         var(--pink);
   --color-pink-soft:    var(--pink-soft);
 
-  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display',
-               'Inter', ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'SF Mono', 'JetBrains Mono', ui-monospace, 'Menlo', monospace;
+  /* ── Type ──
+     Windows 11 ships Segoe UI Variable as three optically-sized cuts, and they
+     are genuinely different drawings, not one face scaled: at the same point
+     size Display sets tightest, Small widest. Small is drawn to survive being
+     tiny, which is most of this panel's labels, so it earns its place.
+
+     The old stack led with -apple-system / BlinkMacSystemFont. On Windows those
+     resolve to the system UI font before the stack ever reaches Inter, so the
+     panel rendered as plain Segoe UI while the code claimed SF Pro. Naming the
+     cut we actually want makes that explicit.
+
+     display  > 20px — headings, stat values
+     sans     13-20px — body, the default
+     small    < 13px — labels, captions, table headers */
+  --font-display: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+  --font-sans:    'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --font-small:   'Segoe UI Variable Small', 'Segoe UI', system-ui, sans-serif;
+  --font-mono:    'Cascadia Mono', Consolas, ui-monospace, monospace;
 
   --radius-xs: 6px;
   --radius-sm: 9px;
@@ -191,6 +206,72 @@
 /* Tabular numerals everywhere money/ids appear */
 .tnum { font-variant-numeric: tabular-nums; }
 .mono { font-family: var(--font-mono); }
+
+/* ── Type scale ─────────────────────────────────────────────────────
+   The app had 21 distinct sizes in play, most of them a half-pixel apart
+   (12 / 12.5 / 13) and indistinguishable on screen — inconsistency with no
+   hierarchy to show for it. These six roles cover the card chrome.
+
+   Tracking is set for Segoe, which runs looser than SF Pro or Inter: it wants
+   negative tracking as it gets large, and positive tracking once it is small
+   enough that the letters start to collide. Each role also picks the optical
+   cut that matches its size. */
+@layer components {
+  /* Stat numbers and anything else meant to be read across the room. */
+  .t-value {
+    font-family: var(--font-display);
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.025em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  /* Card and section titles. */
+  .t-title {
+    font-family: var(--font-sans);
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: -0.006em;
+    color: var(--ink);
+  }
+  /* The explanatory line under a title. */
+  .t-subtitle {
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.4;
+    color: var(--ink-3);
+  }
+  /* Micro label above a value, and table column headers. Uppercase at 11px
+     needs the extra tracking or it reads as one long word. */
+  .t-label {
+    font-family: var(--font-small);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: 0.055em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  /* Default body copy inside a card. */
+  .t-body {
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+  /* Secondary detail — timestamps, counts, the quiet line at the bottom. */
+  .t-caption {
+    font-family: var(--font-small);
+    font-size: 11.5px;
+    font-weight: 400;
+    line-height: 1.4;
+    color: var(--ink-3);
+  }
+}
 
 /* ── Scrollbars (thin, Apple-like) ──────────────────────────────── */
 ::-webkit-scrollbar { width: 8px; height: 8px; }

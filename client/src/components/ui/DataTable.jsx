@@ -21,8 +21,11 @@ export function DataTable({
                 key={c.key}
                 style={c.width ? { width: c.width } : undefined}
                 className={cn(
-                  'sticky top-0 z-10 bg-elevated/80 backdrop-blur text-left font-bold uppercase tracking-wide',
-                  'text-[10.5px] text-ink-3 px-3.5 py-2.5 border-b border-line whitespace-nowrap',
+                  'sticky top-0 z-10 bg-elevated/80 backdrop-blur text-left',
+                  // px-5 matches CardHeader, so a table inside a card lines its
+                  // first column up with the title above it instead of sitting
+                  // 6px inboard of it.
+                  't-label px-5 py-2.5 border-b border-line whitespace-nowrap',
                   c.align === 'right' && 'text-right',
                   c.align === 'center' && 'text-center',
                   c.headerClass
@@ -55,7 +58,7 @@ export function DataTable({
                   <td
                     key={c.key}
                     className={cn(
-                      dense ? 'px-3.5 py-2' : 'px-3.5 py-2.5', 'align-middle',
+                      dense ? 'px-5 py-2' : 'px-5 py-3', 'align-middle',
                       c.align === 'right' && 'text-right',
                       c.align === 'center' && 'text-center',
                       typeof c.cellClass === 'function' ? c.cellClass(row) : c.cellClass

@@ -20,32 +20,43 @@ export function StatCard({ icon, value, label, sub, tone = 'neutral', onClick, t
       // `--tint` drives both the wash and the rim colour from .card-tinted.
       style={wash ? { '--tint': wash } : undefined}
       className={cn(
-        'card rounded-2xl p-4 text-left w-full relative overflow-hidden group',
+        'card rounded-2xl p-5 text-left w-full relative overflow-hidden group',
         wash && 'card-tinted',
         'transition-[transform,box-shadow,border-color] duration-200',
         onClick && 'hover:-translate-y-0.5 hover:shadow-lg cursor-pointer focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--accent-ring)]',
         className
       )}
     >
-      <div className="relative flex items-start justify-between mb-3">
-        {icon && <IconTile icon={icon} tone={tone} size="md" />}
-        {trend != null && (
-          <span
-            className={cn(
-              'inline-flex items-center gap-0.5 rounded-full pl-1 pr-1.5 py-0.5 text-[11px] font-bold tnum',
-              trend >= 0 ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger'
-            )}
-          >
-            {trend >= 0 ? <ArrowUpRight className="size-3" /> : <ArrowDownRight className="size-3" />}
-            {Math.abs(trend)}%
-          </span>
-        )}
+      {/* Label leads, icon sits opposite it. The value is what you came for, but
+          the label is what tells you which value you are looking at — burying it
+          underneath meant reading the number twice. */}
+      <div className="relative flex items-center justify-between gap-2 mb-3">
+        <span className="t-label truncate">{label}</span>
+        {icon && <IconTile icon={icon} tone={tone} size="sm" className="shrink-0" />}
       </div>
-      <div className="relative text-[27px] font-bold tracking-tight tnum leading-none text-ink">{value}</div>
-      <div className="relative text-[12.5px] text-ink-3 mt-1.5 font-medium">{label}</div>
-      {sub && <div className="relative text-[11px] text-ink-3 opacity-70 mt-0.5">{sub}</div>}
+
+      <div className="relative t-value">{value}</div>
+
+      {/* One quiet line beneath: the trend and the context that explains it. */}
+      {(trend != null || sub) && (
+        <div className="relative flex items-center gap-2 mt-2">
+          {trend != null && (
+            <span
+              className={cn(
+                'inline-flex items-center gap-0.5 rounded-full pl-1 pr-1.5 py-0.5 text-[11px] font-semibold tnum shrink-0',
+                trend >= 0 ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger'
+              )}
+            >
+              {trend >= 0 ? <ArrowUpRight className="size-3" /> : <ArrowDownRight className="size-3" />}
+              {Math.abs(trend)}%
+            </span>
+          )}
+          {sub && <span className="t-caption truncate">{sub}</span>}
+        </div>
+      )}
+
       {spark && spark.length > 1 && (
-        <div className="relative mt-2.5 -mb-1 h-7">
+        <div className="relative mt-3 -mb-1 h-7">
           <Sparkline data={spark} height={28} stroke={wash || 'var(--accent)'} />
         </div>
       )}

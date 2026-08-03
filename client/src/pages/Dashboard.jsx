@@ -7,10 +7,7 @@ import {
   Armchair, Target, TrendingUp,
 } from 'lucide-react'
 import api from '../lib/api.js'
-import { useAuth } from '../providers/AuthProvider.jsx'
 import { usePermissions } from '../hooks/usePermissions.js'
-import { AmbientCanvas } from '../components/shell/AmbientCanvas.jsx'
-import { BrandMark } from '../components/shell/BrandMark.jsx'
 import { StatCard, Card, CardHeader, CardBody, Badge, Avatar, Loading, IconTile } from '../components/ui/index.js'
 import { Sparkline, MiniBars } from '../components/ui/charts.jsx'
 import { num, relativeTime, duration, titleCase } from '../lib/format.js'
@@ -38,7 +35,6 @@ function waitTone(mins) {
 
 export default function Dashboard() {
   const navigate = useNavigate()
-  const { user } = useAuth()
   const { pages, isLocked } = usePermissions()
 
   const { data, isLoading } = useQuery({
@@ -67,9 +63,6 @@ export default function Dashboard() {
   const health = data?.health?.checks || []
   const c = sum?.counts || {}
 
-  const hour = new Date().getHours()
-  const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
-
   const shortcuts = [
     { label: 'Reports', icon: FileText, route: '/reports', page: 'reports' },
     { label: 'Flagged', icon: Flag, route: '/flagged', page: 'flagged' },
@@ -81,34 +74,10 @@ export default function Dashboard() {
 
   return (
     <div>
-      {/* Hero */}
-      <div
-        className="relative overflow-hidden rounded-3xl border border-line mb-5"
-        style={{ background: 'linear-gradient(135deg, color-mix(in srgb, var(--accent) 9%, var(--canvas-2)) 0%, var(--canvas-2) 55%)' }}
-      >
-        <AmbientCanvas variant="dashboard" />
-        <div className="relative z-10 px-7 py-8 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <BrandMark size="lg" />
-            <div>
-              <div className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.08em] text-accent">
-                <span className="size-1.5 rounded-full bg-accent" />{greet}
-              </div>
-              <h1 className="text-[28px] font-bold tracking-tight text-ink mt-1.5">
-                Welcome back, <span className="text-gradient">{user?.username}</span>
-              </h1>
-              <p className="text-[13px] text-ink-2 mt-1 flex items-center gap-2">
-                <Badge tone="accent">{titleCase(user?.role || '')}</Badge>
-                <span>Your view is scoped to what your role can action.</span>
-              </p>
-            </div>
-          </div>
-          <div className="flex gap-3">
-            <HeroStat value={num(sits.total)} label="sits logged" sub={`last ${data?.days ?? 30} days`} />
-            <HeroStat value={num(me.reportsClosed)} label="reports closed" sub="by you" />
-          </div>
-        </div>
-      </div>
+      {/* No greeting band. It was the tallest thing on the page, its two figures
+          repeated the stat row directly below it, and `justify-between` with two
+          children meant the gap between them grew with the window. The period it
+          used to state is carried by the section heading underneath. */}
 
       {/* ── My Work — everyone ───────────────────────────────────────── */}
       <SectionTitle icon={Activity} title="My Work" sub={`Your record over the last ${data?.days ?? 30} days`} />
@@ -401,17 +370,6 @@ export default function Dashboard() {
           )}
         </>
       )}
-    </div>
-  )
-}
-
-/** Compact figure in the hero strip. */
-function HeroStat({ value, label, sub }) {
-  return (
-    <div className="rounded-2xl border border-line bg-elevated/60 px-5 py-4 min-w-[120px]">
-      <div className="text-[30px] font-bold tnum leading-none text-ink">{value}</div>
-      <div className="text-[12px] text-ink-3 mt-1">{label}</div>
-      {sub && <div className="text-[11px] text-ink-3 opacity-70">{sub}</div>}
     </div>
   )
 }

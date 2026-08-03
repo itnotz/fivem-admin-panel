@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ORBIT — density & top bar</title>
+<link rel="icon" href="/favicon.svg">
+<style>
+/* ORBIT — density and top bar studies. CSS only (CSP blocks inline scripts).
+   Material and type tokens are copied from the shipped index.css. */
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; }
+
+.stage {
+  --canvas: #0A0D14; --canvas-2: #10141E;
+  --surface-solid: #161B26;
+  --elevated: rgba(32,39,54,0.82);
+  --ink: #F5F5F7; --ink-2: #AEAEB2; --ink-3: #8E8E93;
+  --line: rgba(255,255,255,0.10); --line-strong: rgba(255,255,255,0.16);
+  --hover: rgba(255,255,255,0.06);
+  --accent: #3B82F6; --accent-soft: rgba(59,130,246,0.16);
+  --green: #34C759; --green-soft: rgba(52,199,89,0.16);
+  --amber: #FF9F0A; --amber-soft: rgba(255,159,10,0.16);
+  --red: #FF453A; --red-soft: rgba(255,69,58,0.16);
+  --glass-fill: rgba(22,27,38,0.58);
+  --glass-rim: linear-gradient(145deg, rgba(255,255,255,0.24), rgba(255,255,255,0.03) 50%, rgba(255,255,255,0) 70%);
+  --glass-shadow: 0 1px 2px rgba(0,0,0,0.26), 0 16px 36px -22px rgba(0,0,0,0.66);
+  --glass-tint: 26%; --glass-tint-rim: 58%;
+  --grid-dot: rgba(255,255,255,0.07);
+
+  --font-display: 'Segoe UI Variable Display','Segoe UI',system-ui,sans-serif;
+  --font-sans:    'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;
+  --font-small:   'Segoe UI Variable Small','Segoe UI',system-ui,sans-serif;
+
+  /* density dial — the three options override these */
+  --pad-card:   20px;
+  --pad-head-y: 16px;
+  --pad-row-y:  12px;
+  --gap-grid:   14px;
+  --value-size: 28px;
+  --stat-gap:   12px;
+
+  min-height: 100vh; background: var(--canvas); color: var(--ink);
+  font-family: var(--font-sans); font-size: 13px; line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  position: relative; isolation: isolate;
+}
+.backdrop { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+.backdrop i { position: absolute; inset: 0; display: block; }
+.backdrop i:nth-child(1) { background: linear-gradient(180deg, var(--canvas-2) 0%, var(--canvas) 58%); }
+.backdrop i:nth-child(2) {
+  background-image: radial-gradient(var(--grid-dot) 1px, transparent 1.6px);
+  background-size: 24px 24px;
+}
+.backdrop i:nth-child(3) {
+  inset: 0 0 auto 0; height: 42vh; opacity: 0.5;
+  background: radial-gradient(60% 100% at 50% 0%, var(--accent-soft) 0%, transparent 78%);
+}
+
+/* ── density options ── */
+.stage:has(#d-compact:checked) {
+  --pad-card: 16px; --pad-head-y: 12px; --pad-row-y: 9px;
+  --gap-grid: 12px; --value-size: 26px; --stat-gap: 10px;
+}
+.stage:has(#d-dense:checked) {
+  --pad-card: 13px; --pad-head-y: 9px; --pad-row-y: 6px;
+  --gap-grid: 9px; --value-size: 23px; --stat-gap: 8px;
+}
+
+/* ── material ── */
+.card {
+  position: relative; isolation: isolate;
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: blur(24px) saturate(175%);
+  backdrop-filter: blur(24px) saturate(175%);
+  border: 1px solid var(--line); border-radius: 28px;
+  box-shadow: var(--glass-shadow);
+}
+.card::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px;
+  background: var(--card-rim, var(--glass-rim));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none;
+}
+.card.tint { --card-rim: linear-gradient(145deg, color-mix(in srgb, var(--tint) var(--glass-tint-rim), rgba(255,255,255,0.30)), rgba(255,255,255,0.04) 52%); }
+.card.tint::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; z-index: -1; pointer-events: none;
+  background: radial-gradient(120% 100% at 12% 0%, color-mix(in srgb, var(--tint) var(--glass-tint), transparent), transparent 62%);
+}
+
+/* ── type roles ── */
+.t-value { font-family: var(--font-display); font-size: var(--value-size); font-weight: 700; line-height: 1; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; color: var(--ink); }
+.t-title { font-family: var(--font-sans); font-size: 13.5px; font-weight: 600; letter-spacing: -0.006em; color: var(--ink); }
+.t-subtitle { font-size: 12px; color: var(--ink-3); }
+.t-label { font-family: var(--font-small); font-size: 11px; font-weight: 600; letter-spacing: 0.055em; text-transform: uppercase; color: var(--ink-3); }
+.t-caption { font-family: var(--font-small); font-size: 11.5px; color: var(--ink-3); }
+
+/* ── page chrome ── */
+.wrap { max-width: 1440px; margin: 0 auto; padding: 20px 20px 60px; }
+h1.pg { font-family: var(--font-display); font-size: 20px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 4px; }
+.lede { color: var(--ink-2); margin: 0 0 20px; max-width: 66ch; font-size: 13.5px; }
+.sec { font-family: var(--font-display); font-size: 15px; font-weight: 650; letter-spacing: -0.015em; margin: 32px 0 12px; display: flex; align-items: center; gap: 9px; }
+.sec small { font-family: var(--font-small); font-size: 11.5px; font-weight: 400; color: var(--ink-3); letter-spacing: 0; }
+
+.controls { display: flex; flex-wrap: wrap; gap: 18px; margin-bottom: 8px; }
+.group { display: flex; flex-direction: column; gap: 6px; }
+.group > label:first-child { font-family: var(--font-small); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
+.seg { display: flex; gap: 3px; padding: 3px; background: rgba(22,27,38,0.7); border: 1px solid var(--line); border-radius: 12px; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label { padding: 6px 13px; border-radius: 9px; cursor: pointer; font-size: 12.5px; font-weight: 550; color: var(--ink-2); white-space: nowrap; }
+.seg label:hover { background: var(--hover); color: var(--ink); }
+.seg input:checked + label { background: var(--elevated); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.10); }
+
+.note { display: none; margin: 10px 0 18px; color: var(--ink-2); font-size: 13px; line-height: 1.6; }
+.note b { color: var(--ink); font-weight: 600; }
+.note .t { color: var(--ink-3); font-size: 12.5px; display: block; margin-top: 4px; }
+.stage:has(#d-current:checked) #dn-1, .stage:has(#d-compact:checked) #dn-2, .stage:has(#d-dense:checked) #dn-3,
+.stage:has(#b-a:checked) #bn-a, .stage:has(#b-b:checked) #bn-b, .stage:has(#b-c:checked) #bn-c { display: block; }
+
+/* ══ TOP BAR STUDIES ═════════════════════════════════════════════════ */
+.bar {
+  display: none; align-items: center; gap: 12px;
+  padding: 0 18px; border-radius: 18px; margin-bottom: 6px;
+  background: var(--glass-fill); border: 1px solid var(--line);
+  -webkit-backdrop-filter: blur(24px) saturate(175%); backdrop-filter: blur(24px) saturate(175%);
+}
+.stage:has(#b-a:checked) #bar-a, .stage:has(#b-b:checked) #bar-b, .stage:has(#b-c:checked) #bar-c { display: flex; }
+
+.mark { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: var(--accent); color: #fff; font-weight: 700; font-size: 12px; flex: none; }
+.mark.lg { width: 34px; height: 34px; border-radius: 11px; font-size: 15px; }
+.divider { width: 1px; height: 18px; background: var(--line); flex: none; }
+.search {
+  display: flex; align-items: center; gap: 9px; height: 34px; padding: 0 12px;
+  border-radius: 11px; background: rgba(32,39,54,0.6); border: 1px solid var(--line);
+  color: var(--ink-3); font-size: 12.5px; cursor: pointer; min-width: 0;
+}
+.search:hover { border-color: var(--line-strong); background: var(--hover); }
+.search svg { width: 15px; height: 15px; flex: none; }
+.kbd { font-family: var(--font-small); font-size: 10.5px; padding: 1.5px 5px; border-radius: 5px; background: rgba(255,255,255,0.08); border: 1px solid var(--line); color: var(--ink-3); }
+.icons { display: flex; align-items: center; gap: 2px; flex: none; }
+.ico { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; color: var(--ink-3); cursor: pointer; }
+.ico:hover { background: var(--hover); color: var(--ink); }
+.ico svg { width: 17px; height: 17px; }
+.who { display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; border-radius: 99px; background: rgba(32,39,54,0.6); border: 1px solid var(--line); cursor: pointer; flex: none; }
+.who:hover { border-color: var(--line-strong); }
+.av { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 25%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); font-size: 10.5px; font-weight: 650; }
+.pgname { font-family: var(--font-display); font-weight: 650; letter-spacing: -0.015em; }
+
+/* A — compact, balanced. Grid gives the search equal flanks so it is truly
+   centred instead of drifting with whatever sits either side. */
+#bar-a { height: 50px; display: none; }
+.stage:has(#b-a:checked) #bar-a { display: grid; grid-template-columns: 1fr minmax(0,420px) 1fr; align-items: center; }
+#bar-a .L { display: flex; align-items: center; gap: 10px; min-width: 0; }
+#bar-a .R { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
+#bar-a .pgname { font-size: 14.5px; }
+
+/* B — title led. No brand at all: the dock is the navigation and the mark
+   already sits in the hero. The page you are on becomes the loudest thing. */
+#bar-b { height: 58px; }
+#bar-b .pgname { font-size: 19px; }
+#bar-b .crumb { font-family: var(--font-small); font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 1px; }
+
+/* C — toolbar. Everything on one line at minimum height; search collapses to
+   an icon and the actions group into a single pill. */
+#bar-c { height: 44px; }
+#bar-c .pgname { font-size: 14px; }
+#bar-c .pill-group { display: flex; align-items: center; gap: 1px; padding: 2px; border-radius: 11px; background: rgba(32,39,54,0.5); border: 1px solid var(--line); }
+#bar-c .ico { width: 28px; height: 28px; border-radius: 8px; }
+
+/* ══ HERO — before / after ═══════════════════════════════════════════ */
+.hero { position: relative; overflow: hidden; border-radius: 28px; border: 1px solid var(--line); margin-bottom: var(--gap-grid);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 9%, var(--canvas-2)) 0%, var(--canvas-2) 55%); }
+.hero .in { position: relative; z-index: 1; }
+.hero-old .in { padding: 32px 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+.hero-old h2 { font-family: var(--font-display); font-size: 28px; font-weight: 700; letter-spacing: -0.025em; margin: 6px 0 4px; }
+.hero-old .pills { display: flex; gap: 12px; }
+.hero-old .pill { border: 1px solid var(--line); border-radius: 18px; padding: 14px 22px; text-align: center; background: rgba(22,27,38,0.4); }
+.gulf { position: absolute; left: 46%; right: 26%; top: 50%; transform: translateY(-50%); height: 2px;
+  background: repeating-linear-gradient(90deg, var(--red) 0 6px, transparent 6px 12px); }
+.gulf span { position: absolute; left: 50%; top: -22px; transform: translateX(-50%); white-space: nowrap;
+  font-family: var(--font-small); font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--red); }
+
+/* the fix: one left-aligned group, no duplicated numbers, far less height */
+.hero-new .in { padding: 18px 22px; display: flex; align-items: center; gap: 14px; }
+.hero-new h2 { font-family: var(--font-display); font-size: 19px; font-weight: 680; letter-spacing: -0.02em; margin: 0; }
+.hero-new .meta { display: flex; align-items: center; gap: 8px; margin-top: 3px; }
+
+.badge { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 11px; font-weight: 600; background: var(--accent-soft); color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent); }
+
+/* ══ CARD SLICE ══════════════════════════════════════════════════════ */
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gap-grid); margin-bottom: var(--gap-grid); }
+.stat { padding: var(--pad-card); overflow: hidden; }
+.stat .row1 { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: var(--stat-gap); }
+.chip { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; flex: none;
+  background: color-mix(in srgb, var(--tint, var(--accent)) 16%, transparent);
+  color: var(--tint, var(--accent)); border: 1px solid color-mix(in srgb, var(--tint, var(--accent)) 26%, transparent); }
+.chip svg { width: 15px; height: 15px; }
+.stat .foot { display: flex; align-items: center; gap: 7px; margin-top: 8px; }
+.trend { display: inline-flex; align-items: center; gap: 2px; padding: 1px 7px 1px 4px; border-radius: 99px; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.trend.up { background: var(--green-soft); color: var(--green); }
+.trend.dn { background: var(--red-soft); color: var(--red); }
+.trend svg { width: 12px; height: 12px; }
+
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap-grid); }
+.chead { display: flex; align-items: center; gap: 12px; padding: var(--pad-head-y) 20px; border-bottom: 1px solid var(--line); }
+.btn { margin-left: auto; padding: 5px 11px; border-radius: 9px; font-size: 12px; font-weight: 560; color: var(--ink-2); background: rgba(32,39,54,0.7); border: 1px solid var(--line); cursor: pointer; }
+.btn:hover { color: var(--ink); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+thead th { text-align: left; padding: 8px 20px; border-bottom: 1px solid var(--line); }
+tbody td { padding: var(--pad-row-y) 20px; color: var(--ink-2); }
+tbody tr + tr td { box-shadow: inset 0 1px 0 rgba(255,255,255,0.06); }
+tbody tr:hover td { background: var(--hover); }
+td.who2 { color: var(--ink); font-weight: 550; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
+.dot { display: inline-block; width: 22px; height: 22px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 22%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); font-size: 10px; font-weight: 650; text-align: center; line-height: 20px; margin-right: 8px; vertical-align: -6px; color: var(--ink); }
+.pillx { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 580; }
+.pillx.ok { background: var(--green-soft); color: var(--green); }
+.pillx.wn { background: var(--amber-soft); color: var(--amber); }
+.pillx.mu { background: var(--hover); color: var(--ink-3); }
+
+.measure { font-family: var(--font-small); font-size: 11.5px; color: var(--ink-3); margin-top: 10px; }
+.measure b { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div class="stage">
+<div class="backdrop"><i></i><i></i><i></i></div>
+<div class="wrap">
+
+  <h1 class="pg">Density &amp; the top bar</h1>
+  <p class="lede">Two separate problems. The cards have room they are not using, and the top bar spends
+  its first 200px saying ORBIT three times. Switch between the options below.</p>
+
+  <!-- ══ TOP BAR ══ -->
+  <div class="sec">Top bar <small>what sits above every page</small></div>
+
+  <div class="controls">
+    <div class="group">
+      <label>Option</label>
+      <div class="seg">
+        <input type="radio" name="bar" id="b-a" checked><label for="b-a">A · Balanced</label>
+        <input type="radio" name="bar" id="b-b"><label for="b-b">B · Title led</label>
+        <input type="radio" name="bar" id="b-c"><label for="b-c">C · Toolbar</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="note" id="bn-a"><b>Balanced.</b> Keeps the mark, drops the duplicate wordmark and the green dot
+  that was not reporting anything. 50px tall. The search sits in a three-column grid with equal flanks, so it is
+  genuinely centred — right now it is centred in whatever space is left over, which means it shifts as the page
+  name changes length.
+  <span class="t">Closest to what you have. Lowest risk.</span></div>
+
+  <div class="note" id="bn-b"><b>Title led.</b> No brand in the bar at all. The dock is your navigation and the
+  mark already appears in the hero, so the bar's job is to tell you where you are — the page name becomes the
+  loudest thing on it, with the section above it in small caps.
+  <span class="t">Most useful per pixel. You lose the mark from the top-left, which may feel wrong.</span></div>
+
+  <div class="note" id="bn-c"><b>Toolbar.</b> 44px, everything on one line. Search collapses to an icon and the
+  actions group into a single pill so they read as one control rather than four loose ones.
+  <span class="t">Buys the most vertical space back. Search becomes keyboard-first — fine if you use ⌘K, worse if you click it.</span></div>
+
+  <!-- A -->
+  <div class="bar card" id="bar-a" style="border-radius:18px">
+    <div class="L">
+      <div class="mark">O</div>
+      <span class="divider"></span>
+      <span class="pgname">Dashboard</span>
+    </div>
+    <div class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <span>Search characters, vehicles, pages…</span>
+      <span style="margin-left:auto;display:flex;gap:3px"><span class="kbd">⌘</span><span class="kbd">K</span></span>
+    </div>
+    <div class="R">
+      <span class="t-caption" style="margin-right:4px">Mon 3 Aug · 09:14 pm</span>
+      <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></div>
+      <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></div>
+      <div class="who"><span class="av">DV</span><span style="font-size:12.5px;font-weight:560">dvzo</span></div>
+    </div>
+  </div>
+
+  <!-- B -->
+  <div class="bar card" id="bar-b" style="border-radius:18px">
+    <div style="min-width:0">
+      <div class="crumb">Staff</div>
+      <div class="pgname">Dashboard</div>
+    </div>
+    <div class="search" style="margin-left:auto;max-width:300px;flex:1">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <span>Search…</span>
+      <span style="margin-left:auto;display:flex;gap:3px"><span class="kbd">⌘</span><span class="kbd">K</span></span>
+    </div>
+    <div class="icons">
+      <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></div>
+      <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></div>
+    </div>
+    <div class="who"><span class="av">DV</span><span style="font-size:12.5px;font-weight:560">dvzo</span></div>
+  </div>
+
+  <!-- C -->
+  <div class="bar card" id="bar-c" style="border-radius:18px">
+    <div class="mark">O</div>
+    <span class="divider"></span>
+    <span class="pgname">Dashboard</span>
+    <div class="pill-group" style="margin-left:auto">
+      <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></div>
+      <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></div>
+      <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></div>
+      <div class="ico"><span class="av" style="width:22px;height:22px;font-size:9.5px">DV</span></div>
+    </div>
+  </div>
+
+  <!-- ══ HERO ══ -->
+  <div class="sec">The hero <small>the gulf you screenshotted, and the fix</small></div>
+
+  <div class="hero hero-old">
+    <div class="in">
+      <div style="display:flex;align-items:center;gap:16px">
+        <div class="mark lg">O</div>
+        <div>
+          <div class="t-label" style="color:var(--accent)">● Good evening</div>
+          <h2>Welcome back, <span style="color:var(--accent)">dvzo</span></h2>
+          <div style="display:flex;align-items:center;gap:8px">
+            <span class="badge">Owner</span>
+            <span style="font-size:13px;color:var(--ink-2)">Your view is scoped to what your role can action.</span>
+          </div>
+        </div>
+      </div>
+      <div class="pills">
+        <div class="pill"><div class="t-value">13</div><div class="t-caption" style="margin-top:4px">sits logged</div></div>
+        <div class="pill"><div class="t-value">13</div><div class="t-caption" style="margin-top:4px">reports closed</div></div>
+      </div>
+    </div>
+    <div class="gulf"><span>~650px of nothing</span></div>
+  </div>
+  <p class="measure">Above: <b>justify-between</b> with exactly two children manufactures the gap — it grows with
+  the window. Both numbers also repeat in the stat row directly below, so the tallest block on the page is
+  showing you data twice.</p>
+
+  <div class="hero hero-new" style="margin-top:18px">
+    <div class="in">
+      <div class="mark lg">O</div>
+      <div style="min-width:0;flex:1">
+        <h2>Good evening, dvzo</h2>
+        <div class="meta">
+          <span class="badge">Owner</span>
+          <span class="t-caption">Scoped to what your role can action · Mon 3 Aug</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="measure">Below: one left-aligned group, duplicated pills removed, greeting folded into the heading.
+  <b>178px → 74px</b> tall, and the stat row moves up to where you can see it without scrolling.</p>
+
+  <!-- ══ DENSITY ══ -->
+  <div class="sec">Card density <small>same content, three dials</small></div>
+
+  <div class="controls">
+    <div class="group">
+      <label>Option</label>
+      <div class="seg">
+        <input type="radio" name="den" id="d-current" checked><label for="d-current">Current</label>
+        <input type="radio" name="den" id="d-compact"><label for="d-compact">Compact</label>
+        <input type="radio" name="den" id="d-dense"><label for="d-dense">Dense</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="note" id="dn-1"><b>Current.</b> 20px card padding, 12px row padding, 28px stat values.
+  <span class="t">What shipped this afternoon.</span></div>
+  <div class="note" id="dn-2"><b>Compact.</b> 16px padding, 9px rows, 26px values, tighter grid gaps.
+  About a fifth less height per card, and a table shows roughly two more rows in the same space.
+  <span class="t">My pick. Still comfortable to click, noticeably less air.</span></div>
+  <div class="note" id="dn-3"><b>Dense.</b> 13px padding, 6px rows, 23px values.
+  Close to txAdmin's information density.
+  <span class="t">Maximum data on screen. Rows get tight enough that mis-clicks become possible on a laptop trackpad.</span></div>
+
+  <div class="stats">
+    <div class="card stat tint" style="--tint:var(--accent)">
+      <div class="row1"><span class="t-label">Sits logged</span>
+        <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></span></div>
+      <div class="t-value">34</div>
+      <div class="foot"><span class="trend up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M7 17 17 7M9 7h8v8"/></svg>18%</span><span class="t-caption">2 still open</span></div>
+    </div>
+    <div class="card stat tint" style="--tint:var(--green)">
+      <div class="row1"><span class="t-label">Reports closed</span>
+        <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.1V12a10 10 0 1 1-5.9-9.1"/><path d="m22 4-10 10-3-3"/></svg></span></div>
+      <div class="t-value">128</div>
+      <div class="foot"><span class="trend up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M7 17 17 7M9 7h8v8"/></svg>21%</span><span class="t-caption">By you</span></div>
+    </div>
+    <div class="card stat tint" style="--tint:var(--amber)">
+      <div class="row1"><span class="t-label">Avg response</span>
+        <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span></div>
+      <div class="t-value">14m</div>
+      <div class="foot"><span class="trend dn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M7 7l10 10M17 9v8H9"/></svg>3m</span><span class="t-caption">To close a report</span></div>
+    </div>
+    <div class="card stat">
+      <div class="row1"><span class="t-label">Panel actions</span>
+        <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span></div>
+      <div class="t-value">412</div>
+      <div class="foot"><span class="t-caption">19 active days</span></div>
+    </div>
+  </div>
+
+  <div class="split">
+    <div class="card" style="overflow:hidden">
+      <div class="chead">
+        <span class="chip" style="--tint:var(--accent);width:28px;height:28px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></span>
+        <div><div class="t-title">My sits</div><div class="t-subtitle">Averaging 17 min each</div></div>
+        <span class="btn">View all</span>
+      </div>
+      <table>
+        <thead><tr><th class="t-label">Player</th><th class="t-label">Outcome</th><th class="t-label" style="text-align:right">Length</th></tr></thead>
+        <tbody>
+          <tr><td class="who2"><span class="dot">JM</span>Jacob Mercer</td><td><span class="pillx ok">Verbal</span></td><td class="n">12m</td></tr>
+          <tr><td class="who2"><span class="dot">EW</span>Elena Whitmore</td><td><span class="pillx wn">Warning</span></td><td class="n">27m</td></tr>
+          <tr><td class="who2"><span class="dot">TO</span>Tomas Okafor</td><td><span class="pillx ok">Resolved</span></td><td class="n">8m</td></tr>
+          <tr><td class="who2"><span class="dot">RD</span>Riya Deshpande</td><td><span class="pillx mu">No action</span></td><td class="n">15m</td></tr>
+          <tr><td class="who2"><span class="dot">SK</span>Sam Kowalski</td><td><span class="pillx ok">Restored</span></td><td class="n">21m</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card" style="overflow:hidden">
+      <div class="chead">
+        <span class="chip" style="--tint:var(--green);width:28px;height:28px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></span>
+        <div><div class="t-title">Reports closed</div><div class="t-subtitle">Newest first</div></div>
+        <span class="btn">View all</span>
+      </div>
+      <table>
+        <thead><tr><th class="t-label">Subject</th><th class="t-label">Player</th><th class="t-label" style="text-align:right">Closed in</th></tr></thead>
+        <tbody>
+          <tr><td class="who2">Vehicle stuck in wall</td><td>Marcus Bell</td><td class="n">6m</td></tr>
+          <tr><td class="who2">Lost inventory on crash</td><td>Ana Ferreira</td><td class="n">31m</td></tr>
+          <tr><td class="who2">Player using exploits</td><td>Kieran Voss</td><td class="n">44m</td></tr>
+          <tr><td class="who2">Duplicate character</td><td>Noor Haddad</td><td class="n">11m</td></tr>
+          <tr><td class="who2">Payment not received</td><td>Diego Salas</td><td class="n">19m</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+</div>
+</body>
+</html>

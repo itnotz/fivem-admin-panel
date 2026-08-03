@@ -119,5 +119,5 @@ if (require('fs').existsSync(clientBuild)) {
 ensureTables();
 
 app.listen(PORT, () => {
-  console.log(`🚀 ARGUS staff panel running on http://localhost:${PORT}`);
+  console.log(`🚀 ORBIT staff panel running on http://localhost:${PORT}`);
 });

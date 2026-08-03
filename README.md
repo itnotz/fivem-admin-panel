@@ -1,8 +1,8 @@
-# ARGUS
+# ORBIT
 
 A staff operations panel for ESX-based FiveM roleplay servers — browse and edit players, vehicles, properties, jobs, finances and moderation records without touching SQL, and run read-only reports over the lot.
 
-Named for the hundred-eyed watchman of Greek myth, which is roughly the job: see everything, miss nothing.
+Everything the staff team needs in one place, circling the server without touching it: the panel reads and writes the game database and never connects to the server itself.
 
 The panel ships **server-agnostic** — no community logo or name is baked in. The brand mark is drawn from the accent token, so renaming means editing `APP_NAME` in `client/src/components/shell/BrandMark.jsx` and nothing else.
 

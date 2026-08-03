@@ -11,7 +11,7 @@ import { cn } from '../../lib/cn.js'
  *
  * Renaming the panel means editing APP_NAME here and nothing else.
  */
-export const APP_NAME = 'ARGUS'
+export const APP_NAME = 'ORBIT'
 export const APP_TAGLINE = 'Staff Operations Panel'
 
 const SIZES = {

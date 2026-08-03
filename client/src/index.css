@@ -35,11 +35,9 @@
   --purple:        #BF5AF2;  --purple-soft: rgba(191, 90, 242, 0.16);
   --pink:          #FF375F;  --pink-soft:   rgba(255, 55, 95, 0.16);
 
-  /* Softer and wider than before, with negative spread so panels sit on the
-     page rather than hovering over it. */
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
-  --shadow:    0 10px 30px -12px rgba(0, 0, 0, 0.55);
-  --shadow-lg: 0 28px 64px -24px rgba(0, 0, 0, 0.68);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.40);
+  --shadow:    0 8px 30px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.55);
 
   --dock-bg:     rgba(30, 30, 36, 0.55);
   --glass-blur:  22px;
@@ -163,27 +161,6 @@
 
   ::selection { background: var(--accent-soft); color: var(--ink); }
 
-  /* Thin overlay scrollbars in the macOS manner: no track, a rounded thumb
-     inset from the edge by a transparent border, and it only firms up on
-     hover. Firefox gets the same shape through its own two properties. */
-  * {
-    scrollbar-width: thin;
-    scrollbar-color: color-mix(in srgb, var(--ink-3) 38%, transparent) transparent;
-  }
-  ::-webkit-scrollbar { width: 11px; height: 11px; }
-  ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb {
-    background: color-mix(in srgb, var(--ink-3) 38%, transparent);
-    border-radius: 999px;
-    border: 3px solid transparent;
-    background-clip: content-box;
-  }
-  ::-webkit-scrollbar-thumb:hover {
-    background: color-mix(in srgb, var(--ink-3) 68%, transparent);
-    background-clip: content-box;
-  }
-  ::-webkit-scrollbar-corner { background: transparent; }
-
   button { font-family: inherit; }
 }
 
@@ -216,72 +193,15 @@
     -webkit-backdrop-filter: blur(30px) saturate(180%);
     border: 1px solid var(--line);
   }
-  /* Frosted panel.
-
-     An earlier attempt at this was reverted because a translucent surface over
-     the near-black canvas produced rectangular clipping at the rounded corners.
-     That artifact comes from the blurred layer being composited without its own
-     stacking context, so it is clipped to the element's bounding box rather
-     than its border radius. `isolation: isolate` gives it one, which is what
-     makes the radius hold.
-
-     The inset top highlight is the detail that makes a surface read as glass
-     rather than as flat translucency — it mimics light catching a bevelled
-     edge. Saturation is lifted so colour behind the panel shows through with
-     some life, which is the other half of the effect. */
+  /* Solid panel (Sentry-style). Deliberately NO backdrop-filter: a translucent
+     glass surface over the near-black canvas caused rectangular GPU clipping
+     artifacts at the rounded corners. A solid surface fixes that and reads
+     cleaner / more "observability dashboard". */
   .card {
-    position: relative;
-    isolation: isolate;
-    background: var(--surface);
-    /* Prefixed first, standard last. The minifier treats the pair as redundant
-       and keeps whichever comes last, so the standard property has to win or
-       Firefox gets no glass at all. */
-    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(165%);
-    backdrop-filter: blur(var(--glass-blur)) saturate(165%);
+    background: var(--surface-solid);
     border: 1px solid var(--line);
     border-radius: var(--radius-lg);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.07),
-      0 1px 2px rgba(0, 0, 0, 0.28),
-      0 14px 34px -18px rgba(0, 0, 0, 0.60);
-  }
-  /* Opt-out for anywhere a panel sits directly on another blurred surface —
-     stacking two backdrop filters muddies both. */
-  .card-solid {
-    background: var(--surface-solid);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-
-  /* macOS-style list separator: inset from the left so it aligns with the text
-     rather than cutting the full width of the panel. */
-  .row-sep > * + * {
-    border-top: 1px solid var(--line);
-  }
-
-  /* ── Control surfaces ────────────────────────────────────────────────
-     Two materials, borrowed from how macOS treats controls. Raised things
-     you press: a hairline of light along the top edge, the faintest gradient,
-     and a shadow tight enough to read as contact rather than float. Sunken
-     things you type into or select within: the shadow inverted so the control
-     sits inside the surface. Both are subtle by design — at these opacities
-     you should feel them before you notice them. */
-  .ctl-raised {
-    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 55%);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.12),
-      0 1px 1.5px rgba(0, 0, 0, 0.28);
-  }
-  .ctl-accent {
-    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 60%);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.26),
-      0 1px 2px rgba(0, 0, 0, 0.30);
-  }
-  .ctl-sunken {
-    box-shadow:
-      inset 0 1px 2px rgba(0, 0, 0, 0.26),
-      inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+    box-shadow: var(--shadow-sm);
   }
   /* Single-hue accent gradient text for the wordmark */
   .text-gradient {

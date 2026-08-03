@@ -8,20 +8,15 @@ import { cn } from '../../lib/cn.js'
  */
 export function Tabs({ tabs, value, onChange, variant = 'underline', className }) {
   if (variant === 'segment') {
-    // macOS segmented control: a sunken track with one raised segment riding
-    // in it, rather than a row of buttons that happen to be boxed.
     return (
-      <div className={cn('inline-flex items-center gap-1 p-1 rounded-xl bg-canvas-2 border border-line ctl-sunken', className)}>
+      <div className={cn('inline-flex items-center gap-1 p-1 rounded-xl bg-hover border border-line', className)}>
         {tabs.map((t) => (
           <button
             key={t.key}
             onClick={() => onChange(t.key)}
             className={cn(
-              'inline-flex items-center gap-1.5 h-7 px-3 rounded-lg text-[12.5px] font-medium',
-              'transition-[background,color,box-shadow] duration-150',
-              value === t.key
-                ? 'bg-elevated text-ink ctl-raised'
-                : 'text-ink-3 hover:text-ink-2'
+              'inline-flex items-center gap-1.5 h-7 px-3 rounded-lg text-[12.5px] font-medium transition-colors',
+              value === t.key ? 'bg-surface-solid text-ink shadow-sm' : 'text-ink-3 hover:text-ink-2'
             )}
           >
             {t.icon && <t.icon className="size-3.5" />}

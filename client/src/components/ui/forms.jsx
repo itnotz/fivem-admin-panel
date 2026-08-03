@@ -3,16 +3,9 @@ import { Search } from 'lucide-react'
 import * as Switch from '@radix-ui/react-switch'
 import { cn } from '../../lib/cn.js'
 
-/**
- * Fields sit *in* the surface rather than on it — a sunken control, which is
- * how macOS distinguishes something you type into from something you press.
- * The inset shadow is dropped on focus so the accent ring is not competing
- * with a dark edge.
- */
 const fieldBase =
-  'w-full bg-canvas-2 border border-line rounded-[10px] text-ink text-[13px] placeholder:text-ink-3 ctl-sunken ' +
-  'outline-none transition-[border-color,box-shadow] ' +
-  'focus:border-accent focus:ring-4 focus:ring-[var(--accent-ring)] focus:shadow-none'
+  'w-full bg-elevated border border-line rounded-[10px] text-ink text-[13px] placeholder:text-ink-3 ' +
+  'outline-none transition-[border-color,box-shadow] focus:border-accent focus:ring-4 focus:ring-[var(--accent-ring)]'
 
 export const Input = forwardRef(function Input({ className, ...props }, ref) {
   return <input ref={ref} className={cn(fieldBase, 'h-9 px-3', className)} {...props} />

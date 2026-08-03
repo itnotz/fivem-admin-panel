@@ -21,10 +21,8 @@ export function DataTable({
                 key={c.key}
                 style={c.width ? { width: c.width } : undefined}
                 className={cn(
-                  // Frosted header that stays put while rows scroll under it.
-                  'sticky top-0 z-10 bg-elevated/70 backdrop-blur-xl text-left font-semibold uppercase',
-                  'tracking-[0.06em] text-[10.5px] text-ink-3 px-4 py-3 whitespace-nowrap',
-                  'border-b border-line/80',
+                  'sticky top-0 z-10 bg-elevated/80 backdrop-blur text-left font-bold uppercase tracking-wide',
+                  'text-[10.5px] text-ink-3 px-3.5 py-2.5 border-b border-line whitespace-nowrap',
                   c.align === 'right' && 'text-right',
                   c.align === 'center' && 'text-center',
                   c.headerClass
@@ -48,11 +46,8 @@ export function DataTable({
                 key={rowKey ? rowKey(row, i) : i}
                 onClick={onRowClick ? () => onRowClick(row, i) : undefined}
                 className={cn(
-                  // Hairline separators rather than a ruled grid, and the last
-                  // row keeps none so the list ends flush with the panel.
-                  'border-b border-line/45 last:border-0',
-                  'transition-colors duration-150',
-                  onRowClick && 'cursor-pointer hover:bg-hover active:bg-active',
+                  'border-b border-line/70 last:border-0 transition-colors',
+                  onRowClick && 'cursor-pointer hover:bg-hover',
                   typeof rowClass === 'function' ? rowClass(row) : rowClass
                 )}
               >
@@ -60,9 +55,7 @@ export function DataTable({
                   <td
                     key={c.key}
                     className={cn(
-                      // Roomier than before: macOS lists breathe, and the extra
-                      // horizontal padding lines cells up with the header.
-                      dense ? 'px-4 py-2.5' : 'px-4 py-3', 'align-middle',
+                      dense ? 'px-3.5 py-2' : 'px-3.5 py-2.5', 'align-middle',
                       c.align === 'right' && 'text-right',
                       c.align === 'center' && 'text-center',
                       typeof c.cellClass === 'function' ? c.cellClass(row) : c.cellClass
